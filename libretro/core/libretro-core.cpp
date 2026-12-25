@@ -632,7 +632,7 @@ void retro_get_system_info(struct retro_system_info *info)
    memset(info, 0, sizeof(*info));
    info->library_name     = "uae4all";
    info->library_version  = UAE_VERSION;
-   info->valid_extensions = "adf";
+   info->valid_extensions = "adf|ipf";
    info->need_fullpath    = true;
    info->block_extract    = false;
 }

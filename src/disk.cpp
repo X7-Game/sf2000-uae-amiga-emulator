@@ -34,6 +34,7 @@
 #include "osemu.h"
 #include "execlib.h"
 #include "savestate.h"
+#include "x7disks.h"
 #ifdef __LIBRETRO__
 #include <string>
 #include <sstream>
@@ -150,6 +151,10 @@ typedef struct {
     int drive_id_scnt; /* drive id shift counter */
     unsigned long drive_id; /* drive id to be reported */
     char newname[256]; /* storage space for new filename during eject delay */
+    struct x7ipf *ipf;
+    uint32_t ipf_nweak, ipf_nspeed, ipf_rng;
+    struct x7ipf_area ipf_weak[X7IPF_MAX_AREAS];
+    struct x7ipf_area ipf_speed[X7IPF_MAX_AREAS];
 } drive;
 
 static drive floppy[NUM_DRIVES];
@@ -247,6 +252,16 @@ FILE *DISK_validate_filename (const char *fname, int leave_open, int *wrprot)
     return f;
 }
 
+static int disk_name_is_ipf (const char *name)
+{
+    size_t l = strlen (name);
+
+    return l > 4 && name[l - 4] == '.' &&
+	   (name[l - 3] == 'i' || name[l - 3] == 'I') &&
+	   (name[l - 2] == 'p' || name[l - 2] == 'P') &&
+	   (name[l - 1] == 'f' || name[l - 1] == 'F');
+}
+
 static int drive_insert (drive * drv, int dnum, const char *fname)
 {
     unsigned char buffer[2 + 2 + 4 + 4];
@@ -261,6 +276,37 @@ static int drive_insert (drive * drv, int dnum, const char *fname)
 	drv->trackspeed = floppy_speed;
 	return 0;
     }
+    if (disk_name_is_ipf (fname)) {
+	struct x7ipf *x = x7ipf_open (fname);
+
+	if (!x) {
+	    zfile_close (drv->diskfile);
+	    drv->diskfile = 0;
+	    drv->tracklen = FLOPPY_WRITE_LEN * 2 * 8;
+	    drv->trackspeed = floppy_speed;
+	    return 0;
+	}
+	if (drv->ipf)
+	    x7ipf_close (drv->ipf);
+	drv->ipf = x;
+	drv->wrprot = 1;
+	drv->filetype = ADF_NORMAL;
+	drv->num_secs = 11;
+	drv->num_tracks = X7IPF_MAX_TRACKS;
+	memmove ((char *)&prefs_df[drv-floppy], fname, 127);
+	prefs_df[drv-floppy][127] = 0;
+	memmove ((char *)&changed_df[drv-floppy], fname, 127);
+	changed_df[drv-floppy][127] = 0;
+	drive_settype_id(drv);
+	drv->buffered_side = 2;
+	drive_fill_bigbuf (drv);
+	return 1;
+    }
+    if (drv->ipf) {
+	x7ipf_close (drv->ipf);
+	drv->ipf = 0;
+    }
+    drv->ipf_nweak = drv->ipf_nspeed = 0;
     memmove ((char *)&prefs_df[drv-floppy], fname, 127);
     prefs_df[drv-floppy][127] = 0;
     memmove ((char *)&changed_df[drv-floppy], fname, 127);
@@ -481,6 +527,50 @@ static void drive_fill_bigbuf (drive * drv)
     }
     if (drv->buffered_cyl == drv->cyl && drv->buffered_side == side)
 	return;
+
+    if (drv->ipf) {
+	struct x7ipf_track_out out;
+	int i, idx = -1;
+
+	out.cells = (uint16_t *)drv->bigmfmbuf;
+	for (i = 0; i < X7IPF_MAX_TRACKS; i++) {
+	    const struct x7ipf_track *t = &drv->ipf->track[i];
+
+	    if (t->info_set && t->data_set &&
+		t->cylinder == (uint32_t)drv->cyl &&
+		t->head == (uint32_t)side) {
+		idx = i;
+		break;
+	    }
+	}
+	if (idx >= 0 && x7ipf_decode (drv->ipf, idx, &out) &&
+	    out.tracklen) {
+	    uint32_t r;
+
+	    drv->tracklen = out.tracklen;
+	    drv->trackspeed = floppy_speed * drv->tracklen /
+		(2 * 8 * FLOPPY_WRITE_LEN);
+	    if (drv->trackspeed < floppy_speed / 3)
+		drv->trackspeed = floppy_speed / 3;
+	    drv->ipf_nweak = out.nweak;
+	    memcpy (drv->ipf_weak, out.weak, out.nweak * sizeof (out.weak[0]));
+	    drv->ipf_nspeed = out.nspeed;
+	    memcpy (drv->ipf_speed, out.speed,
+		    out.nspeed * sizeof (out.speed[0]));
+	    r = (uint32_t)get_cycles () ^ 0x9e3779b9u ^
+		((uint32_t)(drv->cyl * 2 + side) << 16);
+	    drv->ipf_rng = r ? r : 1;
+	} else {
+	    drv->ipf_nweak = drv->ipf_nspeed = 0;
+	    drv->tracklen = FLOPPY_WRITE_LEN * drv->ddhd * 2 * 8;
+	    drv->trackspeed = floppy_speed;
+	    memset (drv->bigmfmbuf, 0xaa,
+		    FLOPPY_WRITE_LEN * 2 * drv->ddhd);
+	}
+	drv->buffered_side = side;
+	drv->buffered_cyl = drv->cyl;
+	return;
+    }
 
     if (ti->type == TRACK_AMIGADOS) {
 #ifdef DEBUG_DISK
@@ -797,6 +887,11 @@ static void drive_eject (drive * drv)
     if (!drive_empty (drv))
 	zfile_close (drv->diskfile);
     drv->diskfile = 0;
+    if (drv->ipf) {
+	x7ipf_close (drv->ipf);
+	drv->ipf = 0;
+    }
+    drv->ipf_nweak = drv->ipf_nspeed = 0;
     drv->dskchange = 1;
     drive_settype_id(drv); /* Back to 35 DD */
 #ifdef DEBUG_DISK
@@ -1118,7 +1213,9 @@ static void disk_doupdate_write (drive * drv)
 	    bitoffset++;
 	    bitoffset &= 15;
 	    if (!bitoffset) {
-		drv->bigmfmbuf[drv->mfmpos >> 4] = swab_w(get_word (dskpt));
+		/* an .ipf is write-protected: its track stays */
+		if (!drv->ipf)
+		    drv->bigmfmbuf[drv->mfmpos >> 4] = swab_w(get_word (dskpt));
 		dskpt += 2;
 		dsklength--;
 		if (dsklength == 0) {
@@ -1156,10 +1253,25 @@ static void disk_doupdate_read (drive * drv)
     int j = 0, k = 1, l = 0;
     uae_u16 synccheck;
     static int dskbytr_last = 0, wordsync_last = -1;
+    int trackspeed = drv->trackspeed;
 
 #ifdef DEBUG_DISK
     dbg("disc.c : disk_doupdate_read");
 #endif
+    if (drv->ipf_nspeed) {
+	uint32_t p = (uint32_t)drv->mfmpos, n;
+
+	for (n = 0; n < drv->ipf_nspeed; n++) {
+	    if (p >= drv->ipf_speed[n].start &&
+		p < drv->ipf_speed[n].end) {
+		trackspeed = drv->trackspeed *
+		    (int)drv->ipf_speed[n].time / 2000;
+		if (trackspeed < floppy_speed / 3)
+		    trackspeed = floppy_speed / 3;
+		break;
+	    }
+	}
+    }
     dskbytr_tab[0] = dskbytr_tab[dskbytr_last];
 
     if (wordsync_last >= 0 && maxhpos - wordsync_cycle[wordsync_last] < WORDSYNC_CYCLES)
@@ -1174,6 +1286,10 @@ static void disk_doupdate_read (drive * drv)
 	drv->mfmpos++;
 	drv->mfmpos %= drv->tracklen;
 	if (!drv->mfmpos) {
+	    if (drv->ipf_nweak)
+		x7ipf_weak_refill ((uint16_t *)drv->bigmfmbuf,
+				   drv->ipf_weak, drv->ipf_nweak,
+				   &drv->ipf_rng);
 	    disk_sync[hpos >> 8] |= DISK_INDEXSYNC;
 #ifdef DEBUG_DISK
     dbgf("disc.c : disk_sync[%i] |= %i =%i\n",(hpos >> 8),DISK_INDEXSYNC,disk_sync[hpos >> 8]);
@@ -1187,7 +1303,8 @@ static void disk_doupdate_read (drive * drv)
 		j--;
 	    }
 	}
-	if (bitoffset == 15 || bitoffset == 23 || bitoffset == 31) {
+	if ((bitoffset == 15 || bitoffset == 23 || bitoffset == 31) &&
+	    k < MAX_DISK_WORDS_PER_LINE * 2) {
 	    dskbytr_tab[k] = (word >> 8) & 0xff;
 	    dskbytr_tab[k] |= 0x8000;
 	    dskbytr_last = k;
@@ -1200,8 +1317,10 @@ static void disk_doupdate_read (drive * drv)
 		    bitoffset = 7;
 		dma_enable = 1;
 	    }
-	    wordsync_last = l;
-	    wordsync_cycle[l++] = hpos >> 8;
+	    if (l < MAX_DISK_WORDS_PER_LINE * 2) {
+		wordsync_last = l;
+		wordsync_cycle[l++] = hpos >> 8;
+	    }
 	    disk_sync[hpos >> 8] |= DISK_WORDSYNC;
 #ifdef DEBUG_DISK
     dbgf("disc.c : disk_sync[%i] |= %i =%i\n",(hpos >> 8),DISK_WORDSYNC,disk_sync[hpos >> 8]);
@@ -1210,7 +1329,7 @@ static void disk_doupdate_read (drive * drv)
 	}
 	bitoffset++;
 	if (bitoffset == 32) bitoffset = 16;
-	hpos += drv->trackspeed;
+	hpos += trackspeed;
     }
     dma_tab[j] = 0xffffffff;
     dskbytr_cycle[k] = 255;
@@ -1265,7 +1384,7 @@ static void DISK_start (void)
 	    int tr = drv->cyl * 2 + side;
 	    trackid *ti = drv->trackdata + tr;
 
-	    if (dskdmaen == 3) {
+	    if (dskdmaen == 3 && !drv->ipf) {
 		drv->tracklen = FLOPPY_WRITE_LEN * drv->ddhd * 8 * 2;
 		drv->trackspeed = floppy_speed;
 	    }
@@ -1337,6 +1456,63 @@ while(count--) {
 }
 }
 
+/* The place on a track where its longest gap between two sectors begins */
+static int longest_gap (drive * drv)
+{
+    int i, last = -1, best = 0, start = 0;
+    uae_u32 w = 0;
+
+    for (i = 0; i < 2 * drv->tracklen; i++) {
+	w = getonebit (drv->bigmfmbuf, i % drv->tracklen, w);
+	if ((w & 0xffff) != 0x4489)
+	    continue;
+	if (last >= 0 && i - last > best) {
+	    best = i - last;
+	    start = last + 544 * 16;
+	}
+	last = i;
+    }
+    return start % drv->tracklen;
+}
+
+/* The whole read at once, for the Kickstart (below). The sectors of an .ipf
+ * start at any bit, so the words are taken as the controller takes them: it
+ * begins a new word behind each sync mark. 0: there is no sync mark. */
+static int ipf_read_now (drive * drv)
+{
+    static int track, reads;
+    int now = drv->cyl * 8 + side * 4 + (int)(drv - floppy);
+    int sync = (adkcon & 0x400) != 0, on = !sync, bits = 0;
+    int pos = drv->mfmpos % drv->tracklen, wait = drv->tracklen + 16;
+    uae_u32 w = 0;
+
+    /* The Kickstart gets the sectors of a track with a long gap only when it
+     * starts in that gap. It tries 11 times, and on a real drive one of them
+     * does. Here they can come at the same three places again and again. */
+    reads = now == track ? reads + 1 : 1;
+    track = now;
+    if (reads > 2 && drv->tracklen > 104000)
+	pos = longest_gap (drv);
+
+    while (on ? dsklength > 0 : wait-- > 0) {
+	w = getonebit (drv->bigmfmbuf, pos, w);
+	if (++pos == drv->tracklen)
+	    pos = 0;
+	if (on && ++bits == 16) {
+	    put_word (dskpt, swab_w ((uae_u16) w));
+	    dskpt += 2;
+	    dsklength--;
+	    bits = 0;
+	}
+	if (sync && (w & 0xffff) == dsksync) {
+	    on = 1;
+	    bits = 0;
+	}
+    }
+    drv->mfmpos = pos;	/* the disk has turned meanwhile */
+    return on;
+}
+
 void DSKLEN (uae_u16 v, int hpos)
 {
 #ifdef DEBUG_DISK
@@ -1395,6 +1571,10 @@ void DSKLEN (uae_u16 v, int hpos)
 		int i;
 
 		drive_fill_bigbuf (drv);
+		if (drv->ipf) {
+		    if (!ipf_read_now (drv))
+			return;
+		} else
 		if (adkcon & 0x400) {
 		    for (i = 0; i < drv->tracklen; i += 16) {
 			pos += 16;
@@ -1409,7 +1589,7 @@ void DSKLEN (uae_u16 v, int hpos)
 		    if (i >= drv->tracklen)
 			return;
 		}
-		while (dsklength-- > 0) {
+		while (!drv->ipf && dsklength-- > 0) {
 #ifdef DEBUG_DISK
 		    dbgf("put_word(0x%X,0x%X)\n",dskpt, swab_w(drv->bigmfmbuf[pos >> 4]));
 #endif

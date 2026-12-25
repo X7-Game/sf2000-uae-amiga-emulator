@@ -28,9 +28,9 @@ FAME_CORE_C=1
 #LIB7Z=1
 
 ifneq ($(platform), sf2000)
-# No libz in the X7 Game image: savestates and disks are uncompressed,
-# and the Makefile links with $(CC) so C++ needs -lstdc++ here.
-LDFLAGS     = -lpthread -lstdc++ -lm
+# The Makefile links with $(CC) so C++ needs -lstdc++; -lz is for x7disks
+# (zip archives), while UAE's own zfile stays uncompressed (NO_ZLIB).
+LDFLAGS     = -lpthread -lstdc++ -lm -lz
 endif
 SHARED      = -shared -Wl,--version-script=libretro/link.T 
 
@@ -64,7 +64,7 @@ MORE_CFLAGS+= -DUSE_ALL_LINES
 #MORE_CFLAGS+= -DUSE_AUTOCONFIG
 #MORE_CFLAGS+= -DUAE_CONSOLE
 
-# No zlib in the X7 Game image
+# UAE's zfile (compressed states and disk overlays) stays uncompressed
 MORE_CFLAGS+= -DNO_ZLIB
 
 #MORE_CFLAGS+= -DUAE4ALL_NO_USE_RESTRICT
@@ -152,7 +152,10 @@ OBJS+=  libretro/core/libretro-core.o \
 	libretro/core/core-mapper.o \
 	libretro/core/graph.o \
 	libretro/core/vkbd.o \
-	libretro/fs_posix.o
+	libretro/fs_posix.o \
+	x7disks.o
+
+CFLAGS+= -I.
 
 ifdef LIB7Z
 CFLAGS+=-DUSE_LIB7Z
