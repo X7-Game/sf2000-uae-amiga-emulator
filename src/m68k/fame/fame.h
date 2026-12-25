@@ -179,6 +179,7 @@ unsigned m68k_get_cycles_counter(void);
 unsigned m68k_trip_cycles_counter(void);
 unsigned m68k_control_cycles_counter(int n);
 void     m68k_release_timeslice(void);
+void     m68k_access_error(unsigned vect, unsigned addr, unsigned read);
 void     m68k_stop_emulating(void);
 void     m68k_add_cycles(int cycles);
 void     m68k_release_cycles(int cycles);

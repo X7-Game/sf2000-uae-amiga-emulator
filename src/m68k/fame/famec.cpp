@@ -26,6 +26,8 @@
 /* #define FAME_INLINE_LOOP */
 /* #define FAME_IRQ_CLOCKING */
 /* #define FAME_CHECK_BRANCHES */
+/* #define FAME_CHECK_ADDRESSES */
+/* #define FAME_EMULATE_PREFETCH */
 /* #define FAME_DIRECT_MAPPING */
 /* #define FAME_EXTRA_INLINE */
 /* #define FAME_EMULATE_TRACE */
@@ -526,16 +528,20 @@
 #define CHECK_BRANCH_EXCEPTION_GOTO_END io_cycle_counter=0; return;
 #endif
 
+/* before the jump: the stack frame gets the address behind the instruction */
 #define CHECK_BRANCH_EXCEPTION(_PC_) \
 	if ((_PC_)&1) \
 	{ \
-		u32 pr_PC=UNBASED_PC; \
+		odd_branch(_PC_); \
 		FAME_CONTEXT.execinfo |= M68K_EMULATE_GROUP_0; \
-		execute_exception_group_0(M68K_ADDRESS_ERROR_EX, 0, pr_PC, 0x12 ); \
+		execute_exception_group_0(M68K_ADDRESS_ERROR_EX, Opcode, _PC_, \
+		                          (Opcode & 0xffe0) | (flag_S ? 0x16 : 0x12)); \
 		CHECK_BRANCH_EXCEPTION_GOTO_END \
 	}
+#define CHECK_SHORT_BRANCH if (Opcode & 1) CHECK_BRANCH_EXCEPTION(UNBASED_PC + (s8)Opcode)
 #else
 #define CHECK_BRANCH_EXCEPTION(_PC_)
+#define CHECK_SHORT_BRANCH
 #endif
 
 #define BUILD_OPCODE_TABLE \
@@ -4777,8 +4783,8 @@ static const s32 exception_cycle_table[256] =
     34, /*  7: TRAPV */
     34, /*  8: Privilege Violation */
     34, /*  9: Trace */
-    4, /* 10: */
-    4, /* 11: */
+    34, /* 10: Line A */
+    34, /* 11: Line F */
     4, /* 12: RESERVED */
     4, /* 13: Coprocessor Protocol Violation */
     4, /* 14: Format Error */
@@ -5086,6 +5092,117 @@ static u32 getDivs68kCycles(s32 dividend, s16 divisor)
  Read / Write functions
 */
 
+#ifdef FAME_CHECK_ADDRESSES
+#include <setjmp.h>
+
+#define ACCESS_JUMP 0x13    /* a read of program space, not by the instruction itself */
+
+static jmp_buf access_jump;
+static u32 access_vect, access_addr, access_read;
+static int access_again;
+
+/* The CPU gives the instruction up with an address error (a word or a long at
+ * an odd address) or a bus error (nothing there, or not in user mode). Boot
+ * loaders do this on purpose to get into supervisor mode. */
+void __attribute__((cold, noinline)) FAME_API(access_error)(u32 vect, u32 addr, u32 read)
+{
+    access_vect = vect;
+    access_addr = addr;
+    access_read = read == 1 ? 0x10 : read;
+    longjmp(access_jump, 1);
+}
+
+#define CHECK_ADDRESS(ADDR, READ) \
+    if (__builtin_expect((ADDR) & 1, 0)) FAME_API(access_error)(M68K_ADDRESS_ERROR_EX, ADDR, READ);
+#else
+#define CHECK_ADDRESS(ADDR, INFO)
+#endif
+
+static u32 Opcode;
+
+#ifdef FAME_EMULATE_PREFETCH
+/* The 68000 is two words ahead: an instruction that writes over the code right
+ * behind itself does not change what the CPU runs next. Loaders tell other CPUs
+ * from it that way. Such a write waits here until the CPU has gone past it. */
+static struct
+{
+    u32 at;
+    u16 data;
+    u16 size;
+} ahead[8];
+static u32 ahead_n, ahead_pc;
+
+static void ahead_store(u32 i)
+{
+    if (ahead[i].size == 1)
+        *(u8 *)ahead[i].at = ahead[i].data;
+    else
+        *(u16 *)ahead[i].at = ahead[i].data;
+}
+
+static void ahead_flush(void)
+{
+    u32 i;
+
+    for (i = 0; i < ahead_n; i++)
+        ahead_store(i);
+    ahead_n = 0;
+}
+
+/* 1: the write waits */
+static u32 __attribute__((cold, noinline)) write_ahead(u32 at, u32 data, u32 size)
+{
+    u32 line = Opcode >> 12;
+
+    /* MOVE and MOVEM read the second word after they have written */
+    if (at - (u32)PC > 1 && ((line > 0 && line < 4 && ((Opcode >> 6) & 7) != 4) || (Opcode & 0xfb80) == 0x4880))
+        return 0;
+    if (ahead_n == sizeof(ahead) / sizeof(ahead[0]))
+        return 0;
+    ahead[ahead_n].at = at;
+    ahead[ahead_n].data = data;
+    ahead[ahead_n++].size = size;
+    ahead_pc = (u32)PC;
+    /* the next instruction runs by itself */
+    if (io_cycle_counter > 0)
+    {
+        cycles_needed += io_cycle_counter;
+        io_cycle_counter = 0;
+    }
+    return 1;
+}
+
+/* Between two instructions: stores what the CPU has gone past. 1: the next
+ * instruction has a word that was read ahead. */
+static u32 write_ahead_waits(void)
+{
+    u32 i, n = 0;
+
+    if ((u32)PC != ahead_pc || (FAME_CONTEXT.execinfo & (M68K_EMULATE_TRACE | M68K_HALTED)))
+    {
+        ahead_flush();
+        return 0;
+    }
+    for (i = 0; i < ahead_n; i++)
+    {
+        if (ahead[i].at < ahead_pc)
+            ahead_store(i);
+        else
+            ahead[n++] = ahead[i];
+    }
+    ahead_n = n;
+    /* behind an instruction of one word is the second word, no more */
+    ahead_pc += 2;
+    return n;
+}
+
+#define WRITE_AHEAD(AT, SIZE) \
+    if (__builtin_expect((AT) - (u32)PC < 4, 0) && write_ahead(AT, data, SIZE)) \
+        return;
+#else
+#define WRITE_AHEAD(AT, SIZE)
+#endif
+
 static EXTRA_INLINE u32 Read_Byte(u32 addr)
 {
     u32 i=0;
@@ -5127,6 +5244,7 @@ static EXTRA_INLINE u32 Read_Word(u32 addr)
     u32 i=0;
     s32 val;
 
+    CHECK_ADDRESS(addr, 1)
     addr&=M68K_ADDR_MASK;
 #ifdef FAME_DEBUG
     printf("Reading from addr = 0x%08X\n",addr);
@@ -5175,11 +5293,13 @@ static EXTRA_INLINE void Write_Byte(u32 addr, u32 data)
     if (DataWB[i].mem_handler != NULL)
         (*((memw_handler_func *)&DataWB[i].mem_handler))(addr,data);
     else
+    {
 #ifndef FAME_BIG_ENDIAN
-        *((u8 *)(((u32)DataWB[i].data)+ (addr^1))) = data;
-#else
-        *((u8 *)(((u32)DataWB[i].data)+ (addr))) = data;
+        addr ^= 1;
 #endif
+        WRITE_AHEAD(((u32)DataWB[i].data) + addr, 1)
+        *((u8 *)(((u32)DataWB[i].data)+ (addr))) = data;
+    }
 }
 
 
@@ -5187,6 +5307,7 @@ static EXTRA_INLINE void Write_Word(u32 addr, u32 data)
 {
     u32 i=0;
 
+    CHECK_ADDRESS(addr, 0)
     addr&=M68K_ADDR_MASK;
 #ifdef FAME_DEBUG
     printf("Writing 0x%08X = 0x%04X...\n",addr,data);
@@ -5204,10 +5325,11 @@ static EXTRA_INLINE void Write_Word(u32 addr, u32 data)
     if (DataWW[i].mem_handler != NULL)
         (*((memw_handler_func *)&DataWW[i].mem_handler))(addr,data);
     else
+    {
+        WRITE_AHEAD(((u32)DataWW[i].data) + addr, 2)
         *((u16 *)(((u32)DataWW[i].data) + addr)) = data;
+    }
 }
-
-static u32 Opcode;
 
 /*
  Chequea las interrupciones y las inicia
@@ -5243,6 +5365,34 @@ static EXTRA_INLINE s32 interrupt_chk(void)
 }
 
 
+/* Decimal arithmetic with the flags of the real chip, those too that the manual
+ * calls undefined: copy protections decode their code with them. */
+static u32 bcd_add(u32 src, u32 dst)
+{
+    u32 sum = dst + src + ((flag_X >> M68K_SR_X_SFT) & 1);
+    u32 carry = (((src & dst) | (~sum & (src | dst))) & 0x88) | ((((sum + 0x66) ^ sum) & 0x110) >> 1);
+    u32 res = sum + carry - (carry >> 2);
+
+    flag_X = flag_C = (((src & dst) | (~sum & (src | dst))) | (sum & ~res)) << (M68K_SR_C_SFT - 7);
+    flag_V = ~sum & res;
+    flag_N = res;
+    flag_NotZ |= res & 0xFF;
+    return res & 0xFF;
+}
+
+static u32 bcd_sub(u32 src, u32 dst)
+{
+    u32 dif = dst - src - ((flag_X >> M68K_SR_X_SFT) & 1);
+    u32 borrow = ((~dst & src) | (dif & (~dst | src))) & 0x88;
+    u32 res = dif - borrow + (borrow >> 2);
+
+    flag_X = flag_C = (borrow | (~dif & res)) << (M68K_SR_C_SFT - 7);
+    flag_V = dif & ~res;
+    flag_N = res;
+    flag_NotZ |= res & 0xFF;
+    return res & 0xFF;
+}
+
 static EXTRA_INLINE void execute_exception(s32 vect)
 {
 	/* comprobar si hay tabla funciones manejadoras */
@@ -5276,7 +5426,15 @@ static EXTRA_INLINE void execute_exception(s32 vect)
 
         /* adjust SR */
         flag_S = M68K_SR_S;
+#ifdef FAME_EMULATE_TRACE
+        /* No exception runs traced. An instruction that was not carried out
+         * (address error, illegal, privileged, line A and F) is not traced. */
+        flag_T = 0;
+        if (vect < 5 || vect == 8 || vect == 10 || vect == 11)
+            FAME_CONTEXT.execinfo &= ~M68K_EMULATE_TRACE;
+#endif
 
+        CHECK_ADDRESS(newPC, ACCESS_JUMP)
         SET_PC(newPC)
     }
 
@@ -5312,9 +5470,100 @@ static EXTRA_INLINE void execute_exception_group_0(s32 vect, u16 inst_reg, s32 a
     }
 }
 
+/* The 68000 reads ahead: the address on the stack is not the end of the
+ * instruction. So PC, and the registers the instruction has changed too early,
+ * are set to what the chip has at that point. */
+static void __attribute__((cold, noinline)) odd_branch(u32 target)
+{
+    u32 ea = Opcode & 0x3f;
+
+    if ((Opcode & 0xffc0) == 0x4ec0)            /* JMP */
+        INC_PC(ea == 0x39 ? -4 : ea < 0x20 ? 0 : -2);
+    else if ((Opcode & 0xff00) == 0x6100)       /* BSR */
+    {
+        SET_PC(target)
+    }
+    else if ((Opcode & 0xf0f8) == 0x50c8)       /* DBcc */
+    {
+        DREGu16(Opcode & 7)++;
+        INC_PC(2);
+    }
+}
+
+#ifdef FAME_CHECK_ADDRESSES
+static void access_operand(void)
+{
+    u32 op = Opcode, line = op >> 12, mode = (op >> 3) & 7, reg = op & 7;
+    u32 lng = ((op >> 6) & 3) == 2 || (((op >> 6) & 7) == 7 && (line & 1));
+
+    if (mode == 7 && reg > 1 && access_read)                        /* relative to PC: program space */
+        access_read ^= 3;
+    if (line < 4 && line > 0)
+        lng = line == 2;
+    else if (line == 4)
+    {
+        if ((op & 0xfb80) == 0x4880 || (op & 0xfff8) == 0x4e58)     /* MOVEM, UNLK */
+        {
+            INC_PC(2);
+            return;
+        }
+        if ((op & 0xff00) == 0x4200 || (op & 0xffc0) == 0x40c0)     /* CLR, MOVE from SR: read first */
+            access_read = 0x10;
+        if (op & 0x100)                                             /* CHK */
+            lng = 0;
+    }
+    if (line == 6 || (op & 0xff80) == 0x4e80 || (op & 0xffe0) == 0x4e60 || (op & 0xfff8) == 0x4e50 || (op & 0xffc0) == 0x4840)
+        return;                                                     /* the stack itself is odd */
+
+    if (!access_read)                                               /* MOVE, its destination */
+    {
+        u32 memory = mode > 1 && (op & 0x3f) != 0x3c;
+
+        mode = (op >> 6) & 7;
+        reg = (op >> 9) & 7;
+        if (mode == 4 && !lng)                                      /* the next instruction is in already */
+            Opcode = GET_SWORD & 0xffff;
+        if (mode < 5)
+            INC_PC(2);
+        else if (mode == 7 && reg == 1 && memory)
+            INC_PC(-2);
+        if (mode == 3)
+            AREG(reg) -= lng ? 4 : line == 1 && reg < 7 ? 1 : 2;
+        else if (mode == 4 && lng)
+            AREG(reg) += 4;
+    }
+    else if (mode == 1)                                             /* ADDX, SUBX, CMPM */
+    {
+        INC_PC(2);
+        if (line == 11)
+        {
+            if (AREG(reg) != access_addr + (lng ? 4 : 2))
+                AREG((op >> 9) & 7) -= lng ? 4 : 2;
+            else if (lng)
+                AREG(reg) -= 2;
+        }
+        else if (lng)
+        {
+            AREG(AREG(reg) == access_addr ? reg : (op >> 9) & 7) += 4;
+            access_addr += 2;
+        }
+    }
+    else if (mode == 3 && lng)
+        AREG(reg) -= 4;
+    else if (mode == 4 && !lng)
+        INC_PC(2);
+    else if (mode == 5 || mode == 6 || mode == 7 && reg > 1)
+        INC_PC(-2);
+}
+#endif
+
 /* Performs the required actions to finish the emulate call */
 static EXTRA_INLINE void finish_emulate(const s32 cycles_to_add)
 {
+#ifdef FAME_EMULATE_PREFETCH
+    if (ahead_n)
+        ahead_flush();
+#endif
     FAME_CONTEXT.sr = GET_SR;
     FAME_CONTEXT.pc = UNBASED_PC;
 
@@ -5767,7 +6016,7 @@ s32 FAME_API(fetch)(u32 addr, u32 memory_space)
 u32 FAME_API(get_cycles_counter)(void)
 {
     if (FAME_CONTEXT.execinfo & M68K_RUNNING)
-		return (cycles_to_do - io_cycle_counter) + FAME_CONTEXT.cycles_counter;
+		return (cycles_to_do - io_cycle_counter - cycles_needed) + FAME_CONTEXT.cycles_counter;
 	else
 		return FAME_CONTEXT.cycles_counter;
 }
@@ -5954,6 +6203,37 @@ u32 FAME_API(emulate)(s32 cycles)
     io_cycle_counter = cycles_to_do = cycles;
     cycles_needed = 0;
 
+#ifdef FAME_CHECK_ADDRESSES
+    access_again = 0;
+    if (setjmp(access_jump))
+    {
+#ifdef FAME_EMULATE_PREFETCH
+        ahead_flush();
+#endif
+        io_cycle_counter += cycles_needed;
+        cycles_needed = 0;
+        if (access_again)
+        {
+            /* the stack is no good either: the CPU stops */
+            FAME_CONTEXT.execinfo |= M68K_HALTED;
+            finish_emulate(cycles_to_do);
+            return M68K_OK;
+        }
+        access_again = 1;
+        if (access_read != ACCESS_JUMP)
+            access_operand();
+        FAME_CONTEXT.execinfo |= M68K_EMULATE_GROUP_0;
+        execute_exception_group_0(access_vect, Opcode, access_addr,
+                                  (Opcode & 0xffe0) | ((flag_S ? 5 : 1) ^ access_read));
+        access_again = 0;
+        if (io_cycle_counter <= 0)
+        {
+            finish_emulate(cycles_to_do - io_cycle_counter);
+            return M68K_OK;
+        }
+    }
+    else
+#endif
 #ifdef FAME_EMULATE_TRACE
     if (!(FAME_CONTEXT.execinfo & M68K_EMULATE_TRACE))
 #endif
@@ -6005,14 +6285,45 @@ famec_Exec:
 
 #ifdef FAME_GOTOS
 #include "famec_opcodes.h"
+#define BACK_TO_END
+#else
+#define BACK_TO_END goto famec_Exec_End;
+#endif
 
+    /* An instruction can stop the CPU before its cycles are used up: to look
+     * for an interrupt, for a trace exception, or for a word that was read
+     * ahead. That happens any number of times in one call. */
 famec_Exec_End:
+
+#ifdef FAME_EMULATE_PREFETCH
+    if (ahead_n)
+    {
+        while (write_ahead_waits())
+        {
+            cycles_needed += io_cycle_counter;
+            io_cycle_counter = 0;
+            NEXT
+        }
+        if (!(FAME_CONTEXT.execinfo & M68K_EMULATE_TRACE))
+        {
+            io_cycle_counter += cycles_needed;
+            cycles_needed = 0;
+            if (FAME_CONTEXT.execinfo & M68K_HALTED)
+                io_cycle_counter = 0;
+            else if (io_cycle_counter > 0)
+            {
+                cycles_needed = io_cycle_counter;
+                io_cycle_counter = 0;
+            }
+        }
+    }
 #endif
 
 #ifdef FAME_EMULATE_TRACE
     if (FAME_CONTEXT.execinfo & M68K_EMULATE_TRACE)
     {
-        io_cycle_counter= cycles_needed;
+        /* the traced instruction took its time too */
+        io_cycle_counter+= cycles_needed;
         cycles_needed=0;
         FAME_CONTEXT.execinfo &= ~M68K_EMULATE_TRACE;
         FAME_CONTEXT.execinfo |= M68K_DO_TRACE;
@@ -6021,6 +6332,7 @@ famec_Exec_End:
         if (io_cycle_counter > 0)
         {
             NEXT
+            BACK_TO_END
         }
     }
     else
@@ -6041,6 +6353,7 @@ famec_Exec_End:
 						if (io_cycle_counter > 0)
 						{
 							NEXT
+							BACK_TO_END
 						}
         }
 

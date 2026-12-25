@@ -464,7 +464,10 @@ static void m68k_exception(unsigned n)
 		sp=asp;
 	}
 	else
+	{
+		m68k_set_register(M68K_REG_SR,sr&0x7FFF);
 		m68k_set_register(M68K_REG_A7,sp-6);
+	}
 
 	put_long(sp-4,pc);
 	put_word(sp-6,sr);
@@ -575,6 +578,20 @@ void uae_chk_handler(unsigned vector)
 }
 
 
+/* The RESET instruction: all chips start anew and the ROM is at address 0
+ * again, where a program that restarts the Amiga jumps next. */
+static void uae_reset_instruction(void)
+{
+	init_eventtab ();
+	customreset ();
+	handle_active_events ();
+#ifdef FAME_INTERRUPTS_PATCH
+	uae4all_go_interrupt=0;
+#endif
+	M68KCONTEXT.interrupts[0]=0;
+	m68k_release_timeslice();
+}
+
 void init_memmaps(addrbank* banco)
 {
 	unsigned i;
@@ -605,7 +622,7 @@ void init_memmaps(addrbank* banco)
 	micontexto.user_write_byte=(M68K_DATA *)&midato_write_8;
 	micontexto.user_write_word=(M68K_DATA *)&midato_write_16;
 
-	micontexto.reset_handler=NULL;
+	micontexto.reset_handler=uae_reset_instruction;
 	micontexto.iack_handler=NULL;
 	
 	for(i=0;i<256;i++)

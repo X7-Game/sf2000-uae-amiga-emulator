@@ -11373,8 +11373,7 @@ OPCODE(0x4080)
     res = -src - ((flag_X >> 8) & 1);
     flag_NotZ |= res;
     flag_V = (res & src) >> 24;
-    flag_X = flag_C = (res?1:0)<<8;
-    /*	flag_X = flag_C = ((src & res & 1) + (src >> 1) + (res >> 1)) >> 23; */
+    flag_X = flag_C = (src | res) >> 23;
     flag_N = res >> 24;
     DREGu32((Opcode >> 0) & 7) = res;
     RET(6)
@@ -11391,8 +11390,7 @@ OPCODE(0x4090)
     res = -src - ((flag_X >> 8) & 1);
     flag_NotZ |= res;
     flag_V = (res & src) >> 24;
-    flag_X = flag_C = (res?1:0)<<8;
-    /*	flag_X = flag_C = ((src & res & 1) | (src >> 1) | (res >> 1)) >> 23; */
+    flag_X = flag_C = (src | res) >> 23;
     flag_N = res >> 24;
     WRITE_LONG_F(adr, res)
     RET(20)
@@ -11410,8 +11408,7 @@ OPCODE(0x4098)
     res = -src - ((flag_X >> 8) & 1);
     flag_NotZ |= res;
     flag_V = (res & src) >> 24;
-    flag_X = flag_C = (res?1:0)<<8;
-    /*	flag_X = flag_C = ((src & res & 1) + (src >> 1) + (res >> 1)) >> 23; */
+    flag_X = flag_C = (src | res) >> 23;
     flag_N = res >> 24;
     WRITE_LONG_F(adr, res)
     RET(20)
@@ -11429,8 +11426,7 @@ OPCODE(0x40A0)
     res = -src - ((flag_X >> 8) & 1);
     flag_NotZ |= res;
     flag_V = (res & src) >> 24;
-    flag_X = flag_C = (res?1:0)<<8;
-    /*	flag_X = flag_C = ((src & res & 1) + (src >> 1) + (res >> 1)) >> 23; */
+    flag_X = flag_C = (src | res) >> 23;
     flag_N = res >> 24;
     WRITE_LONG_F(adr, res)
     RET(22)
@@ -11448,8 +11444,7 @@ OPCODE(0x40A8)
     res = -src - ((flag_X >> 8) & 1);
     flag_NotZ |= res;
     flag_V = (res & src) >> 24;
-    flag_X = flag_C = (res?1:0)<<8;
-    /*	flag_X = flag_C = ((src & res & 1) + (src >> 1) + (res >> 1)) >> 23; */
+    flag_X = flag_C = (src | res) >> 23;
     flag_N = res >> 24;
     WRITE_LONG_F(adr, res)
     RET(24)
@@ -11467,8 +11462,7 @@ OPCODE(0x40B0)
     res = -src - ((flag_X >> 8) & 1);
     flag_NotZ |= res;
     flag_V = (res & src) >> 24;
-    flag_X = flag_C = (res?1:0)<<8;
-    /*	flag_X = flag_C = ((src & res & 1) + (src >> 1) + (res >> 1)) >> 23; */
+    flag_X = flag_C = (src | res) >> 23;
     flag_N = res >> 24;
     WRITE_LONG_F(adr, res)
     RET(26)
@@ -11485,8 +11479,7 @@ OPCODE(0x40B8)
     res = -src - ((flag_X >> 8) & 1);
     flag_NotZ |= res;
     flag_V = (res & src) >> 24;
-    flag_X = flag_C = (res?1:0)<<8;
-    /*	flag_X = flag_C = ((src & res & 1) + (src >> 1) + (res >> 1)) >> 23; */
+    flag_X = flag_C = (src | res) >> 23;
     flag_N = res >> 24;
     WRITE_LONG_F(adr, res)
     RET(24)
@@ -11503,8 +11496,7 @@ OPCODE(0x40B9)
     res = -src - ((flag_X >> 8) & 1);
     flag_NotZ |= res;
     flag_V = (res & src) >> 24;
-    flag_X = flag_C = (res?1:0)<<8;
-    /*	flag_X = flag_C = ((src & res & 1) + (src >> 1) + (res >> 1)) >> 23; */
+    flag_X = flag_C = (src | res) >> 23;
     flag_N = res >> 24;
     WRITE_LONG_F(adr, res)
     RET(28)
@@ -11522,8 +11514,7 @@ OPCODE(0x409F)
     res = -src - ((flag_X >> 8) & 1);
     flag_NotZ |= res;
     flag_V = (res & src) >> 24;
-    flag_X = flag_C = (res?1:0)<<8;
-    /*	flag_X = flag_C = ((src & res & 1) + (src >> 1) + (res >> 1)) >> 23; */
+    flag_X = flag_C = (src | res) >> 23;
     flag_N = res >> 24;
     WRITE_LONG_F(adr, res)
     RET(20)
@@ -11541,8 +11532,7 @@ OPCODE(0x40A7)
     res = -src - ((flag_X >> 8) & 1);
     flag_NotZ |= res;
     flag_V = (res & src) >> 24;
-    flag_X = flag_C = (res?1:0)<<8;
-    /*	flag_X = flag_C = ((src & res & 1) + (src >> 1) + (res >> 1)) >> 23; */
+    flag_X = flag_C = (src | res) >> 23;
     flag_N = res >> 24;
     WRITE_LONG_F(adr, res)
     RET(22)
@@ -13574,18 +13564,8 @@ OPCODE(0x4800)
     u32 res;
 
     res = DREGu8((Opcode >> 0) & 7);
-    res = 0x9a - res - ((flag_X >> M68K_SR_X_SFT) & 1);
-
-    if (res != 0x9a)
-    {
-        if ((res & 0x0f) == 0xa) res = (res & 0xf0) + 0x10;
-        res &= 0xFF;
-        DREGu8((Opcode >> 0) & 7) = res;
-        flag_NotZ |= res;
-        flag_X = flag_C = M68K_SR_C;
-    }
-    else flag_X = flag_C = 0;
-    flag_N = res;
+    res = bcd_sub(res, 0);
+    DREGu8((Opcode >> 0) & 7) = res;
     RET(6)
 }
 
@@ -13596,18 +13576,8 @@ OPCODE(0x4810)
 
     adr = AREG((Opcode >> 0) & 7);
     READ_BYTE_F(adr, res)
-    res = 0x9a - res - ((flag_X >> M68K_SR_X_SFT) & 1);
-
-    if (res != 0x9a)
-    {
-        if ((res & 0x0f) == 0xa) res = (res & 0xf0) + 0x10;
-        res &= 0xFF;
-        WRITE_BYTE_F(adr, res)
-        flag_NotZ |= res;
-        flag_X = flag_C = M68K_SR_C;
-    }
-    else flag_X = flag_C = 0;
-    flag_N = res;
+    res = bcd_sub(res, 0);
+    WRITE_BYTE_F(adr, res)
     RET(12)
 }
 
@@ -13619,18 +13589,8 @@ OPCODE(0x4818)
     adr = AREG((Opcode >> 0) & 7);
     AREG((Opcode >> 0) & 7) += 1;
     READ_BYTE_F(adr, res)
-    res = 0x9a - res - ((flag_X >> M68K_SR_X_SFT) & 1);
-
-    if (res != 0x9a)
-    {
-        if ((res & 0x0f) == 0xa) res = (res & 0xf0) + 0x10;
-        res &= 0xFF;
-        WRITE_BYTE_F(adr, res)
-        flag_NotZ |= res;
-        flag_X = flag_C = M68K_SR_C;
-    }
-    else flag_X = flag_C = 0;
-    flag_N = res;
+    res = bcd_sub(res, 0);
+    WRITE_BYTE_F(adr, res)
     RET(12)
 }
 
@@ -13642,18 +13602,8 @@ OPCODE(0x4820)
     adr = AREG((Opcode >> 0) & 7) - 1;
     AREG((Opcode >> 0) & 7) = adr;
     READ_BYTE_F(adr, res)
-    res = 0x9a - res - ((flag_X >> M68K_SR_X_SFT) & 1);
-
-    if (res != 0x9a)
-    {
-        if ((res & 0x0f) == 0xa) res = (res & 0xf0) + 0x10;
-        res &= 0xFF;
-        WRITE_BYTE_F(adr, res)
-        flag_NotZ |= res;
-        flag_X = flag_C = M68K_SR_C;
-    }
-    else flag_X = flag_C = 0;
-    flag_N = res;
+    res = bcd_sub(res, 0);
+    WRITE_BYTE_F(adr, res)
     RET(14)
 }
 
@@ -13665,18 +13615,8 @@ OPCODE(0x4828)
     FETCH_SWORD(adr);
     adr += AREG((Opcode >> 0) & 7);
     READ_BYTE_F(adr, res)
-    res = 0x9a - res - ((flag_X >> M68K_SR_X_SFT) & 1);
-
-    if (res != 0x9a)
-    {
-        if ((res & 0x0f) == 0xa) res = (res & 0xf0) + 0x10;
-        res &= 0xFF;
-        WRITE_BYTE_F(adr, res)
-        flag_NotZ |= res;
-        flag_X = flag_C = M68K_SR_C;
-    }
-    else flag_X = flag_C = 0;
-    flag_N = res;
+    res = bcd_sub(res, 0);
+    WRITE_BYTE_F(adr, res)
     RET(16)
 }
 
@@ -13688,18 +13628,8 @@ OPCODE(0x4830)
     adr = AREG((Opcode >> 0) & 7);
     DECODE_EXT_WORD
     READ_BYTE_F(adr, res)
-    res = 0x9a - res - ((flag_X >> M68K_SR_X_SFT) & 1);
-
-    if (res != 0x9a)
-    {
-        if ((res & 0x0f) == 0xa) res = (res & 0xf0) + 0x10;
-        res &= 0xFF;
-        WRITE_BYTE_F(adr, res)
-        flag_NotZ |= res;
-        flag_X = flag_C = M68K_SR_C;
-    }
-    else flag_X = flag_C = 0;
-    flag_N = res;
+    res = bcd_sub(res, 0);
+    WRITE_BYTE_F(adr, res)
     RET(18)
 }
 
@@ -13710,18 +13640,8 @@ OPCODE(0x4838)
 
     FETCH_SWORD(adr);
     READ_BYTE_F(adr, res)
-    res = 0x9a - res - ((flag_X >> M68K_SR_X_SFT) & 1);
-
-    if (res != 0x9a)
-    {
-        if ((res & 0x0f) == 0xa) res = (res & 0xf0) + 0x10;
-        res &= 0xFF;
-        WRITE_BYTE_F(adr, res)
-        flag_NotZ |= res;
-        flag_X = flag_C = M68K_SR_C;
-    }
-    else flag_X = flag_C = 0;
-    flag_N = res;
+    res = bcd_sub(res, 0);
+    WRITE_BYTE_F(adr, res)
     RET(16)
 }
 
@@ -13732,18 +13652,8 @@ OPCODE(0x4839)
 
     FETCH_LONG(adr);
     READ_BYTE_F(adr, res)
-    res = 0x9a - res - ((flag_X >> M68K_SR_X_SFT) & 1);
-
-    if (res != 0x9a)
-    {
-        if ((res & 0x0f) == 0xa) res = (res & 0xf0) + 0x10;
-        res &= 0xFF;
-        WRITE_BYTE_F(adr, res)
-        flag_NotZ |= res;
-        flag_X = flag_C = M68K_SR_C;
-    }
-    else flag_X = flag_C = 0;
-    flag_N = res;
+    res = bcd_sub(res, 0);
+    WRITE_BYTE_F(adr, res)
     RET(20)
 }
 
@@ -13755,18 +13665,8 @@ OPCODE(0x481F)
     adr = AREG(7);
     AREG(7) += 2;
     READ_BYTE_F(adr, res)
-    res = 0x9a - res - ((flag_X >> M68K_SR_X_SFT) & 1);
-
-    if (res != 0x9a)
-    {
-        if ((res & 0x0f) == 0xa) res = (res & 0xf0) + 0x10;
-        res &= 0xFF;
-        WRITE_BYTE_F(adr, res)
-        flag_NotZ |= res;
-        flag_X = flag_C = M68K_SR_C;
-    }
-    else flag_X = flag_C = 0;
-    flag_N = res;
+    res = bcd_sub(res, 0);
+    WRITE_BYTE_F(adr, res)
     RET(12)
 }
 
@@ -13778,18 +13678,8 @@ OPCODE(0x4827)
     adr = AREG(7) - 2;
     AREG(7) = adr;
     READ_BYTE_F(adr, res)
-    res = 0x9a - res - ((flag_X >> M68K_SR_X_SFT) & 1);
-
-    if (res != 0x9a)
-    {
-        if ((res & 0x0f) == 0xa) res = (res & 0xf0) + 0x10;
-        res &= 0xFF;
-        WRITE_BYTE_F(adr, res)
-        flag_NotZ |= res;
-        flag_X = flag_C = M68K_SR_C;
-    }
-    else flag_X = flag_C = 0;
-    flag_N = res;
+    res = bcd_sub(res, 0);
+    WRITE_BYTE_F(adr, res)
     RET(14)
 }
 
@@ -15331,8 +15221,8 @@ OPCODE(0x4E58)
     u32 src;
 
     src = AREGu32((Opcode >> 0) & 7);
-    AREG(7) = src + 4;
     READ_LONG_F(src, res)
+    AREG(7) = src + 4;
     AREG((Opcode >> 0) & 7) = res;
     RET(12)
 }
@@ -15340,8 +15230,10 @@ OPCODE(0x4E58)
 /* ULNKA7 */
 OPCODE(0x4E5F)
 {
+    u32 res;
 
-    READ_LONG_F(AREG(7), AREG(7))
+    READ_LONG_F(AREG(7), res)
+    AREG(7) = res;
     RET(12)
 }
 
@@ -15444,14 +15336,15 @@ OPCODE(0x4E73)
     POP_16_F(res)
     SET_SR(res)
     POP_32_F(res)
-    SET_PC(res)
     if (!flag_S)
     {
-        res = AREG(7);
-        AREG(7) = ASP;
-        ASP = res;
+        u32 usp = ASP;
+        ASP = AREG(7);
+        AREG(7) = usp;
     }
     FAME_CONTEXT.execinfo &= ~(M68K_EMULATE_GROUP_0|M68K_EMULATE_TRACE|M68K_DO_TRACE);
+    CHECK_BRANCH_EXCEPTION(res)
+    SET_PC(res)
     CHECK_INT_TO_JUMP(20)
     RET(20)
 }
@@ -15462,8 +15355,8 @@ OPCODE(0x4E75)
     u32 res;
 
     POP_32_F(res)
-    SET_PC(res)
     CHECK_BRANCH_EXCEPTION(res)
+    SET_PC(res)
     RET(16)
 }
 
@@ -15483,8 +15376,8 @@ OPCODE(0x4E77)
     POP_16_F(res)
     SET_CCR(res)
     POP_32_F(res)
-    SET_PC(res)
     CHECK_BRANCH_EXCEPTION(res)
+    SET_PC(res)
     RET(20)
 }
 
@@ -15494,6 +15387,7 @@ OPCODE(0x4E90)
     u32 adr;
 
     adr = AREG((Opcode >> 0) & 7);
+    CHECK_BRANCH_EXCEPTION(adr)
     {
         u32 oldPC;
 
@@ -15501,7 +15395,6 @@ OPCODE(0x4E90)
         PUSH_32_F(oldPC)
     }
     SET_PC(adr)
-    CHECK_BRANCH_EXCEPTION(adr)
     RET(16)
 }
 
@@ -15512,6 +15405,7 @@ OPCODE(0x4EA8)
 
     FETCH_SWORD(adr);
     adr += AREG((Opcode >> 0) & 7);
+    CHECK_BRANCH_EXCEPTION(adr)
     {
         u32 oldPC;
 
@@ -15519,7 +15413,6 @@ OPCODE(0x4EA8)
         PUSH_32_F(oldPC)
     }
     SET_PC(adr)
-    CHECK_BRANCH_EXCEPTION(adr)
     RET(18)
 }
 
@@ -15530,6 +15423,7 @@ OPCODE(0x4EB0)
 
     adr = AREG((Opcode >> 0) & 7);
     DECODE_EXT_WORD
+    CHECK_BRANCH_EXCEPTION(adr)
     {
         u32 oldPC;
 
@@ -15537,7 +15431,6 @@ OPCODE(0x4EB0)
         PUSH_32_F(oldPC)
     }
     SET_PC(adr)
-    CHECK_BRANCH_EXCEPTION(adr)
     RET(22)
 }
 
@@ -15547,6 +15440,7 @@ OPCODE(0x4EB8)
     u32 adr;
 
     FETCH_SWORD(adr);
+    CHECK_BRANCH_EXCEPTION(adr)
     {
         u32 oldPC;
 
@@ -15554,7 +15448,6 @@ OPCODE(0x4EB8)
         PUSH_32_F(oldPC)
     }
     SET_PC(adr)
-    CHECK_BRANCH_EXCEPTION(adr)
     RET(18)
 }
 
@@ -15564,6 +15457,7 @@ OPCODE(0x4EB9)
     u32 adr;
 
     FETCH_LONG(adr);
+    CHECK_BRANCH_EXCEPTION(adr)
     {
         u32 oldPC;
 
@@ -15571,7 +15465,6 @@ OPCODE(0x4EB9)
         PUSH_32_F(oldPC)
     }
     SET_PC(adr)
-    CHECK_BRANCH_EXCEPTION(adr)
     RET(20)
 }
 
@@ -15582,6 +15475,7 @@ OPCODE(0x4EBA)
 
     adr = GET_SWORD + UNBASED_PC;
     INC_PC(2);
+    CHECK_BRANCH_EXCEPTION(adr)
     {
         u32 oldPC;
 
@@ -15589,7 +15483,6 @@ OPCODE(0x4EBA)
         PUSH_32_F(oldPC)
     }
     SET_PC(adr)
-    CHECK_BRANCH_EXCEPTION(adr)
     RET(18)
 }
 
@@ -15600,6 +15493,7 @@ OPCODE(0x4EBB)
 
     adr = UNBASED_PC;
     DECODE_EXT_WORD
+    CHECK_BRANCH_EXCEPTION(adr)
     {
         u32 oldPC;
 
@@ -15607,7 +15501,6 @@ OPCODE(0x4EBB)
         PUSH_32_F(oldPC)
     }
     SET_PC(adr)
-    CHECK_BRANCH_EXCEPTION(adr)
     RET(22)
 }
 
@@ -15617,8 +15510,8 @@ OPCODE(0x4ED0)
     u32 adr;
 
     adr = AREG((Opcode >> 0) & 7);
-    SET_PC(adr)
     CHECK_BRANCH_EXCEPTION(adr)
+    SET_PC(adr)
     RET(8)
 }
 
@@ -15629,8 +15522,8 @@ OPCODE(0x4EE8)
 
     FETCH_SWORD(adr);
     adr += AREG((Opcode >> 0) & 7);
-    SET_PC(adr)
     CHECK_BRANCH_EXCEPTION(adr)
+    SET_PC(adr)
     RET(10)
 }
 
@@ -15641,8 +15534,8 @@ OPCODE(0x4EF0)
 
     adr = AREG((Opcode >> 0) & 7);
     DECODE_EXT_WORD
-    SET_PC(adr)
     CHECK_BRANCH_EXCEPTION(adr)
+    SET_PC(adr)
     RET(14)
 }
 
@@ -15652,8 +15545,8 @@ OPCODE(0x4EF8)
     u32 adr;
 
     FETCH_SWORD(adr);
-    SET_PC(adr)
     CHECK_BRANCH_EXCEPTION(adr)
+    SET_PC(adr)
     RET(10)
 }
 
@@ -15663,8 +15556,8 @@ OPCODE(0x4EF9)
     u32 adr;
 
     FETCH_LONG(adr);
-    SET_PC(adr)
     CHECK_BRANCH_EXCEPTION(adr)
+    SET_PC(adr)
     RET(12)
 }
 
@@ -15675,8 +15568,8 @@ OPCODE(0x4EFA)
 
     adr = GET_SWORD + UNBASED_PC;
     INC_PC(2);
-    SET_PC(adr)
     CHECK_BRANCH_EXCEPTION(adr)
+    SET_PC(adr)
     RET(10)
 }
 
@@ -15687,8 +15580,8 @@ OPCODE(0x4EFB)
 
     adr = UNBASED_PC;
     DECODE_EXT_WORD
-    SET_PC(adr)
     CHECK_BRANCH_EXCEPTION(adr)
+    SET_PC(adr)
     RET(14)
 }
 
@@ -15700,11 +15593,11 @@ OPCODE(0x4180)
 
     src = DREGu16((Opcode >> 0) & 7);
     res = DREGu16((Opcode >> 9) & 7);
-    if (((s32)res < 0) || (res > src))
-    {
-        flag_N = res >> 8;
+    flag_N = res >> 8;
+    flag_NotZ = 1;
+    flag_V = flag_C = 0;
+    if ((s16)res < 0 || (s16)res > (s16)src)
         execute_exception(M68K_CHK_EX);
-    }
     RET(10)
 }
 
@@ -15717,11 +15610,11 @@ OPCODE(0x4190)
     adr = AREG((Opcode >> 0) & 7);
     READ_WORD_F(adr, src)
     res = DREGu16((Opcode >> 9) & 7);
-    if (((s32)res < 0) || (res > src))
-    {
-        flag_N = res >> 8;
+    flag_N = res >> 8;
+    flag_NotZ = 1;
+    flag_V = flag_C = 0;
+    if ((s16)res < 0 || (s16)res > (s16)src)
         execute_exception(M68K_CHK_EX);
-    }
     RET(14)
 }
 
@@ -15735,11 +15628,11 @@ OPCODE(0x4198)
     AREG((Opcode >> 0) & 7) += 2;
     READ_WORD_F(adr, src)
     res = DREGu16((Opcode >> 9) & 7);
-    if (((s32)res < 0) || (res > src))
-    {
-        flag_N = res >> 8;
+    flag_N = res >> 8;
+    flag_NotZ = 1;
+    flag_V = flag_C = 0;
+    if ((s16)res < 0 || (s16)res > (s16)src)
         execute_exception(M68K_CHK_EX);
-    }
     RET(14)
 }
 
@@ -15753,11 +15646,11 @@ OPCODE(0x41A0)
     AREG((Opcode >> 0) & 7) = adr;
     READ_WORD_F(adr, src)
     res = DREGu16((Opcode >> 9) & 7);
-    if (((s32)res < 0) || (res > src))
-    {
-        flag_N = res >> 8;
+    flag_N = res >> 8;
+    flag_NotZ = 1;
+    flag_V = flag_C = 0;
+    if ((s16)res < 0 || (s16)res > (s16)src)
         execute_exception(M68K_CHK_EX);
-    }
     RET(16)
 }
 
@@ -15771,11 +15664,11 @@ OPCODE(0x41A8)
     adr += AREG((Opcode >> 0) & 7);
     READ_WORD_F(adr, src)
     res = DREGu16((Opcode >> 9) & 7);
-    if (((s32)res < 0) || (res > src))
-    {
-        flag_N = res >> 8;
+    flag_N = res >> 8;
+    flag_NotZ = 1;
+    flag_V = flag_C = 0;
+    if ((s16)res < 0 || (s16)res > (s16)src)
         execute_exception(M68K_CHK_EX);
-    }
     RET(18)
 }
 
@@ -15789,11 +15682,11 @@ OPCODE(0x41B0)
     DECODE_EXT_WORD
     READ_WORD_F(adr, src)
     res = DREGu16((Opcode >> 9) & 7);
-    if (((s32)res < 0) || (res > src))
-    {
-        flag_N = res >> 8;
+    flag_N = res >> 8;
+    flag_NotZ = 1;
+    flag_V = flag_C = 0;
+    if ((s16)res < 0 || (s16)res > (s16)src)
         execute_exception(M68K_CHK_EX);
-    }
     RET(20)
 }
 
@@ -15806,11 +15699,11 @@ OPCODE(0x41B8)
     FETCH_SWORD(adr);
     READ_WORD_F(adr, src)
     res = DREGu16((Opcode >> 9) & 7);
-    if (((s32)res < 0) || (res > src))
-    {
-        flag_N = res >> 8;
+    flag_N = res >> 8;
+    flag_NotZ = 1;
+    flag_V = flag_C = 0;
+    if ((s16)res < 0 || (s16)res > (s16)src)
         execute_exception(M68K_CHK_EX);
-    }
     RET(18)
 }
 
@@ -15823,11 +15716,11 @@ OPCODE(0x41B9)
     FETCH_LONG(adr);
     READ_WORD_F(adr, src)
     res = DREGu16((Opcode >> 9) & 7);
-    if (((s32)res < 0) || (res > src))
-    {
-        flag_N = res >> 8;
+    flag_N = res >> 8;
+    flag_NotZ = 1;
+    flag_V = flag_C = 0;
+    if ((s16)res < 0 || (s16)res > (s16)src)
         execute_exception(M68K_CHK_EX);
-    }
     RET(22)
 }
 
@@ -15841,11 +15734,11 @@ OPCODE(0x41BA)
     INC_PC(2);
     READ_WORD_F(adr, src)
     res = DREGu16((Opcode >> 9) & 7);
-    if (((s32)res < 0) || (res > src))
-    {
-        flag_N = res >> 8;
+    flag_N = res >> 8;
+    flag_NotZ = 1;
+    flag_V = flag_C = 0;
+    if ((s16)res < 0 || (s16)res > (s16)src)
         execute_exception(M68K_CHK_EX);
-    }
     RET(18)
 }
 
@@ -15859,11 +15752,11 @@ OPCODE(0x41BB)
     DECODE_EXT_WORD
     READ_WORD_F(adr, src)
     res = DREGu16((Opcode >> 9) & 7);
-    if (((s32)res < 0) || (res > src))
-    {
-        flag_N = res >> 8;
+    flag_N = res >> 8;
+    flag_NotZ = 1;
+    flag_V = flag_C = 0;
+    if ((s16)res < 0 || (s16)res > (s16)src)
         execute_exception(M68K_CHK_EX);
-    }
     RET(20)
 }
 
@@ -15875,11 +15768,11 @@ OPCODE(0x41BC)
 
     FETCH_WORD(src);
     res = DREGu16((Opcode >> 9) & 7);
-    if (((s32)res < 0) || (res > src))
-    {
-        flag_N = res >> 8;
+    flag_N = res >> 8;
+    flag_NotZ = 1;
+    flag_V = flag_C = 0;
+    if ((s16)res < 0 || (s16)res > (s16)src)
         execute_exception(M68K_CHK_EX);
-    }
     RET(14)
 }
 
@@ -15893,11 +15786,11 @@ OPCODE(0x419F)
     AREG(7) += 2;
     READ_WORD_F(adr, src)
     res = DREGu16((Opcode >> 9) & 7);
-    if (((s32)res < 0) || (res > src))
-    {
-        flag_N = res >> 8;
+    flag_N = res >> 8;
+    flag_NotZ = 1;
+    flag_V = flag_C = 0;
+    if ((s16)res < 0 || (s16)res > (s16)src)
         execute_exception(M68K_CHK_EX);
-    }
     RET(14)
 }
 
@@ -15911,11 +15804,11 @@ OPCODE(0x41A7)
     AREG(7) = adr;
     READ_WORD_F(adr, src)
     res = DREGu16((Opcode >> 9) & 7);
-    if (((s32)res < 0) || (res > src))
-    {
-        flag_N = res >> 8;
+    flag_N = res >> 8;
+    flag_NotZ = 1;
+    flag_V = flag_C = 0;
+    if ((s16)res < 0 || (s16)res > (s16)src)
         execute_exception(M68K_CHK_EX);
-    }
     RET(16)
 }
 
@@ -18702,8 +18595,8 @@ OPCODE(0x51C8)
 
         newPC = UNBASED_PC;
         newPC += GET_SWORD;
-        SET_PC(newPC);
         CHECK_BRANCH_EXCEPTION(newPC)
+        SET_PC(newPC);
         RET(10)
     }
     INC_PC(2);
@@ -18726,8 +18619,8 @@ OPCODE(0x52C8)
 
             newPC = UNBASED_PC;
             newPC += GET_SWORD;
-            SET_PC(newPC);
             CHECK_BRANCH_EXCEPTION(newPC)
+            SET_PC(newPC);
             RET(10)
         }
     }
@@ -18756,8 +18649,8 @@ OPCODE(0x53C8)
 
             newPC = UNBASED_PC;
             newPC += GET_SWORD;
-            SET_PC(newPC);
             CHECK_BRANCH_EXCEPTION(newPC)
+            SET_PC(newPC);
             RET(10)
         }
     }
@@ -18786,8 +18679,8 @@ OPCODE(0x54C8)
 
             newPC = UNBASED_PC;
             newPC += GET_SWORD;
-            SET_PC(newPC);
             CHECK_BRANCH_EXCEPTION(newPC)
+            SET_PC(newPC);
             RET(10)
         }
     }
@@ -18816,8 +18709,8 @@ OPCODE(0x55C8)
 
             newPC = UNBASED_PC;
             newPC += GET_SWORD;
-            SET_PC(newPC);
             CHECK_BRANCH_EXCEPTION(newPC)
+            SET_PC(newPC);
             RET(10)
         }
     }
@@ -18846,8 +18739,8 @@ OPCODE(0x56C8)
 
             newPC = UNBASED_PC;
             newPC += GET_SWORD;
-            SET_PC(newPC);
             CHECK_BRANCH_EXCEPTION(newPC)
+            SET_PC(newPC);
             RET(10)
         }
     }
@@ -18876,8 +18769,8 @@ OPCODE(0x57C8)
 
             newPC = UNBASED_PC;
             newPC += GET_SWORD;
-            SET_PC(newPC);
             CHECK_BRANCH_EXCEPTION(newPC)
+            SET_PC(newPC);
             RET(10)
         }
     }
@@ -18906,8 +18799,8 @@ OPCODE(0x58C8)
 
             newPC = UNBASED_PC;
             newPC += GET_SWORD;
-            SET_PC(newPC);
             CHECK_BRANCH_EXCEPTION(newPC)
+            SET_PC(newPC);
             RET(10)
         }
     }
@@ -18936,8 +18829,8 @@ OPCODE(0x59C8)
 
             newPC = UNBASED_PC;
             newPC += GET_SWORD;
-            SET_PC(newPC);
             CHECK_BRANCH_EXCEPTION(newPC)
+            SET_PC(newPC);
             RET(10)
         }
     }
@@ -18966,8 +18859,8 @@ OPCODE(0x5AC8)
 
             newPC = UNBASED_PC;
             newPC += GET_SWORD;
-            SET_PC(newPC);
             CHECK_BRANCH_EXCEPTION(newPC)
+            SET_PC(newPC);
             RET(10)
         }
     }
@@ -18996,8 +18889,8 @@ OPCODE(0x5BC8)
 
             newPC = UNBASED_PC;
             newPC += GET_SWORD;
-            SET_PC(newPC);
             CHECK_BRANCH_EXCEPTION(newPC)
+            SET_PC(newPC);
             RET(10)
         }
     }
@@ -19026,8 +18919,8 @@ OPCODE(0x5CC8)
 
             newPC = UNBASED_PC;
             newPC += GET_SWORD;
-            SET_PC(newPC);
             CHECK_BRANCH_EXCEPTION(newPC)
+            SET_PC(newPC);
             RET(10)
         }
     }
@@ -19056,8 +18949,8 @@ OPCODE(0x5DC8)
 
             newPC = UNBASED_PC;
             newPC += GET_SWORD;
-            SET_PC(newPC);
             CHECK_BRANCH_EXCEPTION(newPC)
+            SET_PC(newPC);
             RET(10)
         }
     }
@@ -19086,8 +18979,8 @@ OPCODE(0x5EC8)
 
             newPC = UNBASED_PC;
             newPC += GET_SWORD;
-            SET_PC(newPC);
             CHECK_BRANCH_EXCEPTION(newPC)
+            SET_PC(newPC);
             RET(10)
         }
     }
@@ -19116,8 +19009,8 @@ OPCODE(0x5FC8)
 
             newPC = UNBASED_PC;
             newPC += GET_SWORD;
-            SET_PC(newPC);
             CHECK_BRANCH_EXCEPTION(newPC)
+            SET_PC(newPC);
             RET(10)
         }
     }
@@ -20258,6 +20151,7 @@ OPCODE(0x6201)
 
     if (flag_NotZ && (!(flag_C & 0x100)))
     {
+        CHECK_SHORT_BRANCH
         INC_PC((s8)(Opcode & 0xFE));
         io_cycle_counter -= 2;
     }
@@ -20270,6 +20164,7 @@ OPCODE(0x6301)
 
     if ((!flag_NotZ) || (flag_C & 0x100))
     {
+        CHECK_SHORT_BRANCH
         INC_PC((s8)(Opcode & 0xFE));
         io_cycle_counter -= 2;
     }
@@ -20282,6 +20177,7 @@ OPCODE(0x6401)
 
     if (!(flag_C & 0x100))
     {
+        CHECK_SHORT_BRANCH
         INC_PC((s8)(Opcode & 0xFE));
         io_cycle_counter -= 2;
     }
@@ -20294,6 +20190,7 @@ OPCODE(0x6501)
 
     if (flag_C & 0x100)
     {
+        CHECK_SHORT_BRANCH
         INC_PC((s8)(Opcode & 0xFE));
         io_cycle_counter -= 2;
     }
@@ -20306,6 +20203,7 @@ OPCODE(0x6601)
 
     if (flag_NotZ)
     {
+        CHECK_SHORT_BRANCH
         INC_PC((s8)(Opcode & 0xFE));
         io_cycle_counter -= 2;
     }
@@ -20318,6 +20216,7 @@ OPCODE(0x6701)
 
     if (!flag_NotZ)
     {
+        CHECK_SHORT_BRANCH
         INC_PC((s8)(Opcode & 0xFE));
         io_cycle_counter -= 2;
     }
@@ -20330,6 +20229,7 @@ OPCODE(0x6801)
 
     if (!(flag_V & 0x80))
     {
+        CHECK_SHORT_BRANCH
         INC_PC((s8)(Opcode & 0xFE));
         io_cycle_counter -= 2;
     }
@@ -20342,6 +20242,7 @@ OPCODE(0x6901)
 
     if (flag_V & 0x80)
     {
+        CHECK_SHORT_BRANCH
         INC_PC((s8)(Opcode & 0xFE));
         io_cycle_counter -= 2;
     }
@@ -20354,6 +20255,7 @@ OPCODE(0x6A01)
 
     if (!(flag_N & 0x80))
     {
+        CHECK_SHORT_BRANCH
         INC_PC((s8)(Opcode & 0xFE));
         io_cycle_counter -= 2;
     }
@@ -20366,6 +20268,7 @@ OPCODE(0x6B01)
 
     if (flag_N & 0x80)
     {
+        CHECK_SHORT_BRANCH
         INC_PC((s8)(Opcode & 0xFE));
         io_cycle_counter -= 2;
     }
@@ -20378,6 +20281,7 @@ OPCODE(0x6C01)
 
     if (!((flag_N ^ flag_V) & 0x80))
     {
+        CHECK_SHORT_BRANCH
         INC_PC((s8)(Opcode & 0xFE));
         io_cycle_counter -= 2;
     }
@@ -20390,6 +20294,7 @@ OPCODE(0x6D01)
 
     if ((flag_N ^ flag_V) & 0x80)
     {
+        CHECK_SHORT_BRANCH
         INC_PC((s8)(Opcode & 0xFE));
         io_cycle_counter -= 2;
     }
@@ -20402,6 +20307,7 @@ OPCODE(0x6E01)
 
     if (flag_NotZ && (!((flag_N ^ flag_V) & 0x80)))
     {
+        CHECK_SHORT_BRANCH
         INC_PC((s8)(Opcode & 0xFE));
         io_cycle_counter -= 2;
     }
@@ -20414,6 +20320,7 @@ OPCODE(0x6F01)
 
     if ((!flag_NotZ) || ((flag_N ^ flag_V) & 0x80))
     {
+        CHECK_SHORT_BRANCH
         INC_PC((s8)(Opcode & 0xFE));
         io_cycle_counter -= 2;
     }
@@ -20430,8 +20337,8 @@ OPCODE(0x6200)
 
         newPC = UNBASED_PC;
         newPC += GET_SWORD;
-        SET_PC(newPC);
         CHECK_BRANCH_EXCEPTION(newPC)
+        SET_PC(newPC);
         RET(10)
     }
     INC_PC(2);
@@ -20448,8 +20355,8 @@ OPCODE(0x6300)
 
         newPC = UNBASED_PC;
         newPC += GET_SWORD;
-        SET_PC(newPC);
         CHECK_BRANCH_EXCEPTION(newPC)
+        SET_PC(newPC);
         RET(10)
     }
     INC_PC(2);
@@ -20466,8 +20373,8 @@ OPCODE(0x6400)
 
         newPC = UNBASED_PC;
         newPC += GET_SWORD;
-        SET_PC(newPC);
         CHECK_BRANCH_EXCEPTION(newPC)
+        SET_PC(newPC);
         RET(10)
     }
     INC_PC(2);
@@ -20484,8 +20391,8 @@ OPCODE(0x6500)
 
         newPC = UNBASED_PC;
         newPC += GET_SWORD;
-        SET_PC(newPC);
         CHECK_BRANCH_EXCEPTION(newPC)
+        SET_PC(newPC);
         RET(10)
     }
     INC_PC(2);
@@ -20502,8 +20409,8 @@ OPCODE(0x6600)
 
         newPC = UNBASED_PC;
         newPC += GET_SWORD;
-        SET_PC(newPC);
         CHECK_BRANCH_EXCEPTION(newPC)
+        SET_PC(newPC);
         RET(10)
     }
     INC_PC(2);
@@ -20520,8 +20427,8 @@ OPCODE(0x6700)
 
         newPC = UNBASED_PC;
         newPC += GET_SWORD;
-        SET_PC(newPC);
         CHECK_BRANCH_EXCEPTION(newPC)
+        SET_PC(newPC);
         RET(10)
     }
     INC_PC(2);
@@ -20538,8 +20445,8 @@ OPCODE(0x6800)
 
         newPC = UNBASED_PC;
         newPC += GET_SWORD;
-        SET_PC(newPC);
         CHECK_BRANCH_EXCEPTION(newPC)
+        SET_PC(newPC);
         RET(10)
     }
     INC_PC(2);
@@ -20556,8 +20463,8 @@ OPCODE(0x6900)
 
         newPC = UNBASED_PC;
         newPC += GET_SWORD;
-        SET_PC(newPC);
         CHECK_BRANCH_EXCEPTION(newPC)
+        SET_PC(newPC);
         RET(10)
     }
     INC_PC(2);
@@ -20574,8 +20481,8 @@ OPCODE(0x6A00)
 
         newPC = UNBASED_PC;
         newPC += GET_SWORD;
-        SET_PC(newPC);
         CHECK_BRANCH_EXCEPTION(newPC)
+        SET_PC(newPC);
         RET(10)
     }
     INC_PC(2);
@@ -20592,8 +20499,8 @@ OPCODE(0x6B00)
 
         newPC = UNBASED_PC;
         newPC += GET_SWORD;
-        SET_PC(newPC);
         CHECK_BRANCH_EXCEPTION(newPC)
+        SET_PC(newPC);
         RET(10)
     }
     INC_PC(2);
@@ -20610,8 +20517,8 @@ OPCODE(0x6C00)
 
         newPC = UNBASED_PC;
         newPC += GET_SWORD;
-        SET_PC(newPC);
         CHECK_BRANCH_EXCEPTION(newPC)
+        SET_PC(newPC);
         RET(10)
     }
     INC_PC(2);
@@ -20628,8 +20535,8 @@ OPCODE(0x6D00)
 
         newPC = UNBASED_PC;
         newPC += GET_SWORD;
-        SET_PC(newPC);
         CHECK_BRANCH_EXCEPTION(newPC)
+        SET_PC(newPC);
         RET(10)
     }
     INC_PC(2);
@@ -20646,8 +20553,8 @@ OPCODE(0x6E00)
 
         newPC = UNBASED_PC;
         newPC += GET_SWORD;
-        SET_PC(newPC);
         CHECK_BRANCH_EXCEPTION(newPC)
+        SET_PC(newPC);
         RET(10)
     }
     INC_PC(2);
@@ -20664,8 +20571,8 @@ OPCODE(0x6F00)
 
         newPC = UNBASED_PC;
         newPC += GET_SWORD;
-        SET_PC(newPC);
         CHECK_BRANCH_EXCEPTION(newPC)
+        SET_PC(newPC);
         RET(10)
     }
     INC_PC(2);
@@ -20679,9 +20586,10 @@ OPCODE(0x6001)
     u32 newPC = UNBASED_PC;
     s8 offs=Opcode;
     newPC += offs;
+    CHECK_BRANCH_EXCEPTION(newPC)
     SET_PC(newPC);
-    CHECK_BRANCH_EXCEPTION(offs)
 #else
+    CHECK_SHORT_BRANCH
     INC_PC((s8)(Opcode & 0xFE));
 #endif
     RET(10)
@@ -20696,8 +20604,8 @@ OPCODE(0x6000)
 
         newPC = UNBASED_PC;
         newPC += GET_SWORD;
-        SET_PC(newPC);
         CHECK_BRANCH_EXCEPTION(newPC)
+        SET_PC(newPC);
     }
     RET(10)
 }
@@ -20715,10 +20623,11 @@ OPCODE(0x6101)
 		s8 offs;
 		offs = Opcode;
 		oldPC += offs;
+		CHECK_BRANCH_EXCEPTION(oldPC)
 		SET_PC(oldPC);
-		CHECK_BRANCH_EXCEPTION(offs)
 	}
 #else
+    CHECK_SHORT_BRANCH
     INC_PC((s8)(Opcode & 0xFE));
 #endif
     RET(18)
@@ -20735,8 +20644,8 @@ OPCODE(0x6100)
         oldPC = newPC + 2;
         PUSH_32_F(oldPC)
         newPC += GET_SWORD;
-        SET_PC(newPC);
         CHECK_BRANCH_EXCEPTION(newPC)
+        SET_PC(newPC);
     }
     RET(18)
 }
@@ -21831,17 +21740,7 @@ OPCODE(0x8100)
 
     src = DREGu8((Opcode >> 0) & 7);
     dst = DREGu8((Opcode >> 9) & 7);
-    res = (dst & 0xF) - (src & 0xF) - ((flag_X >> M68K_SR_X_SFT) & 1);
-    if (res > 9) res -= 6;
-    res += (dst & 0xF0) - (src & 0xF0);
-    if (res > 0x99)
-    {
-        res += 0xA0;
-        flag_X = flag_C = M68K_SR_C;
-    }
-    else flag_X = flag_C = 0;
-    flag_NotZ |= res & 0xFF;
-    flag_N = res;
+    res = bcd_sub(src, dst);
     DREGu8((Opcode >> 9) & 7) = res;
     RET(6)
 }
@@ -21858,17 +21757,7 @@ OPCODE(0x8108)
     adr = AREG((Opcode >> 9) & 7) - 1;
     AREG((Opcode >> 9) & 7) = adr;
     READ_BYTE_F(adr, dst)
-    res = (dst & 0xF) - (src & 0xF) - ((flag_X >> M68K_SR_X_SFT) & 1);
-    if (res > 9) res -= 6;
-    res += (dst & 0xF0) - (src & 0xF0);
-    if (res > 0x99)
-    {
-        res += 0xA0;
-        flag_X = flag_C = M68K_SR_C;
-    }
-    else flag_X = flag_C = 0;
-    flag_NotZ |= res & 0xFF;
-    flag_N = res;
+    res = bcd_sub(src, dst);
     WRITE_BYTE_F(adr, res)
     RET(18)
 }
@@ -21885,17 +21774,7 @@ OPCODE(0x810F)
     adr = AREG((Opcode >> 9) & 7) - 1;
     AREG((Opcode >> 9) & 7) = adr;
     READ_BYTE_F(adr, dst)
-    res = (dst & 0xF) - (src & 0xF) - ((flag_X >> M68K_SR_X_SFT) & 1);
-    if (res > 9) res -= 6;
-    res += (dst & 0xF0) - (src & 0xF0);
-    if (res > 0x99)
-    {
-        res += 0xA0;
-        flag_X = flag_C = M68K_SR_C;
-    }
-    else flag_X = flag_C = 0;
-    flag_NotZ |= res & 0xFF;
-    flag_N = res;
+    res = bcd_sub(src, dst);
     WRITE_BYTE_F(adr, res)
     RET(18)
 }
@@ -21912,17 +21791,7 @@ OPCODE(0x8F08)
     adr = AREG(7) - 2;
     AREG(7) = adr;
     READ_BYTE_F(adr, dst)
-    res = (dst & 0xF) - (src & 0xF) - ((flag_X >> M68K_SR_X_SFT) & 1);
-    if (res > 9) res -= 6;
-    res += (dst & 0xF0) - (src & 0xF0);
-    if (res > 0x99)
-    {
-        res += 0xA0;
-        flag_X = flag_C = M68K_SR_C;
-    }
-    else flag_X = flag_C = 0;
-    flag_NotZ |= res & 0xFF;
-    flag_N = res;
+    res = bcd_sub(src, dst);
     WRITE_BYTE_F(adr, res)
     RET(18)
 }
@@ -21939,17 +21808,7 @@ OPCODE(0x8F0F)
     adr = AREG(7) - 2;
     AREG(7) = adr;
     READ_BYTE_F(adr, dst)
-    res = (dst & 0xF) - (src & 0xF) - ((flag_X >> M68K_SR_X_SFT) & 1);
-    if (res > 9) res -= 6;
-    res += (dst & 0xF0) - (src & 0xF0);
-    if (res > 0x99)
-    {
-        res += 0xA0;
-        flag_X = flag_C = M68K_SR_C;
-    }
-    else flag_X = flag_C = 0;
-    flag_NotZ |= res & 0xFF;
-    flag_N = res;
+    res = bcd_sub(src, dst);
     WRITE_BYTE_F(adr, res)
     RET(18)
 }
@@ -22510,15 +22369,8 @@ OPCODE(0x81C0)
     dst = DREGu32((Opcode >> 9) & 7);
     if ((dst == 0x80000000) && (src == (u32)-1))
     {
-        flag_NotZ = flag_N = 0;
-        flag_V = flag_C = 0;
-        res = 0;
-        DREGu32((Opcode >> 9) & 7) = res;
-#ifdef FAME_ACCURATE_TIMING
-        RET(main_ea_cycles + getDivs68kCycles(dst, src))
-#else
-        RET(50)
-#endif
+        SET_FLAGS_DIV_OVERFLOW
+        RET(main_ea_cycles + 18)
     }
     {
         s32 q, r;
@@ -24515,7 +24367,7 @@ OPCODE(0x9180)
     dst = DREGu32((Opcode >> 9) & 7);
     res = dst - src - ((flag_X >> 8) & 1);
     flag_NotZ |= res;
-    flag_X = flag_C = ((src & res & 1) + (src >> 1) + (res >> 1)) >> 23;
+    flag_X = flag_C = ((src & res) | (~dst & (src | res))) >> 23;
     flag_V = ((src ^ dst) & (res ^ dst)) >> 24;
     flag_N = res >> 24;
     DREGu32((Opcode >> 9) & 7) = res;
@@ -24576,7 +24428,7 @@ OPCODE(0x9188)
     READ_LONG_F(adr, dst)
     res = dst - src - ((flag_X >> 8) & 1);
     flag_NotZ |= res;
-    flag_X = flag_C = ((src & res & 1) + (src >> 1) + (res >> 1)) >> 23;
+    flag_X = flag_C = ((src & res) | (~dst & (src | res))) >> 23;
     flag_V = ((src ^ dst) & (res ^ dst)) >> 24;
     flag_N = res >> 24;
     WRITE_LONG_F(adr, res)
@@ -24637,7 +24489,7 @@ OPCODE(0x918F)
     READ_LONG_F(adr, dst)
     res = dst - src - ((flag_X >> 8) & 1);
     flag_NotZ |= res;
-    flag_X = flag_C = ((src & res & 1) + (src >> 1) + (res >> 1)) >> 23;
+    flag_X = flag_C = ((src & res) | (~dst & (src | res))) >> 23;
     flag_V = ((src ^ dst) & (res ^ dst)) >> 24;
     flag_N = res >> 24;
     WRITE_LONG_F(adr, res)
@@ -24698,7 +24550,7 @@ OPCODE(0x9F88)
     READ_LONG_F(adr, dst)
     res = dst - src - ((flag_X >> 8) & 1);
     flag_NotZ |= res;
-    flag_X = flag_C = ((src & res & 1) + (src >> 1) + (res >> 1)) >> 23;
+    flag_X = flag_C = ((src & res) | (~dst & (src | res))) >> 23;
     flag_V = ((src ^ dst) & (res ^ dst)) >> 24;
     flag_N = res >> 24;
     WRITE_LONG_F(adr, res)
@@ -24759,7 +24611,7 @@ OPCODE(0x9F8F)
     READ_LONG_F(adr, dst)
     res = dst - src - ((flag_X >> 8) & 1);
     flag_NotZ |= res;
-    flag_X = flag_C = ((src & res & 1) + (src >> 1) + (res >> 1)) >> 23;
+    flag_X = flag_C = ((src & res) | (~dst & (src | res))) >> 23;
     flag_V = ((src ^ dst) & (res ^ dst)) >> 24;
     flag_N = res >> 24;
     WRITE_LONG_F(adr, res)
@@ -28154,17 +28006,7 @@ OPCODE(0xC100)
 
     src = DREGu8((Opcode >> 0) & 7);
     dst = DREGu8((Opcode >> 9) & 7);
-    res = (dst & 0xF) + (src & 0xF) + ((flag_X >> M68K_SR_X_SFT) & 1);
-    if (res > 9) res += 6;
-    res += (dst & 0xF0) + (src & 0xF0);
-    if (res > 0x99)
-    {
-        res -= 0xA0;
-        flag_X = flag_C = M68K_SR_C;
-    }
-    else flag_X = flag_C = 0;
-    flag_NotZ |= res & 0xFF;
-    flag_N = res;
+    res = bcd_add(src, dst);
     DREGu8((Opcode >> 9) & 7) = res;
     RET(6)
 }
@@ -28181,17 +28023,7 @@ OPCODE(0xC108)
     adr = AREG((Opcode >> 9) & 7) - 1;
     AREG((Opcode >> 9) & 7) = adr;
     READ_BYTE_F(adr, dst)
-    res = (dst & 0xF) + (src & 0xF) + ((flag_X >> M68K_SR_X_SFT) & 1);
-    if (res > 9) res += 6;
-    res += (dst & 0xF0) + (src & 0xF0);
-    if (res > 0x99)
-    {
-        res -= 0xA0;
-        flag_X = flag_C = M68K_SR_C;
-    }
-    else flag_X = flag_C = 0;
-    flag_NotZ |= res & 0xFF;
-    flag_N = res;
+    res = bcd_add(src, dst);
     WRITE_BYTE_F(adr, res)
     RET(18)
 }
@@ -28208,17 +28040,7 @@ OPCODE(0xC10F)
     adr = AREG((Opcode >> 9) & 7) - 1;
     AREG((Opcode >> 9) & 7) = adr;
     READ_BYTE_F(adr, dst)
-    res = (dst & 0xF) + (src & 0xF) + ((flag_X >> M68K_SR_X_SFT) & 1);
-    if (res > 9) res += 6;
-    res += (dst & 0xF0) + (src & 0xF0);
-    if (res > 0x99)
-    {
-        res -= 0xA0;
-        flag_X = flag_C = M68K_SR_C;
-    }
-    else flag_X = flag_C = 0;
-    flag_NotZ |= res & 0xFF;
-    flag_N = res;
+    res = bcd_add(src, dst);
     WRITE_BYTE_F(adr, res)
     RET(18)
 }
@@ -28235,17 +28057,7 @@ OPCODE(0xCF08)
     adr = AREG(7) - 2;
     AREG(7) = adr;
     READ_BYTE_F(adr, dst)
-    res = (dst & 0xF) + (src & 0xF) + ((flag_X >> M68K_SR_X_SFT) & 1);
-    if (res > 9) res += 6;
-    res += (dst & 0xF0) + (src & 0xF0);
-    if (res > 0x99)
-    {
-        res -= 0xA0;
-        flag_X = flag_C = M68K_SR_C;
-    }
-    else flag_X = flag_C = 0;
-    flag_NotZ |= res & 0xFF;
-    flag_N = res;
+    res = bcd_add(src, dst);
     WRITE_BYTE_F(adr, res)
     RET(18)
 }
@@ -28262,17 +28074,7 @@ OPCODE(0xCF0F)
     adr = AREG(7) - 2;
     AREG(7) = adr;
     READ_BYTE_F(adr, dst)
-    res = (dst & 0xF) + (src & 0xF) + ((flag_X >> M68K_SR_X_SFT) & 1);
-    if (res > 9) res += 6;
-    res += (dst & 0xF0) + (src & 0xF0);
-    if (res > 0x99)
-    {
-        res -= 0xA0;
-        flag_X = flag_C = M68K_SR_C;
-    }
-    else flag_X = flag_C = 0;
-    flag_NotZ |= res & 0xFF;
-    flag_N = res;
+    res = bcd_add(src, dst);
     WRITE_BYTE_F(adr, res)
     RET(18)
 }
@@ -30204,7 +30006,7 @@ OPCODE(0xD180)
     dst = DREGu32((Opcode >> 9) & 7);
     res = dst + src + ((flag_X >> 8) & 1);
     flag_NotZ |= res;
-    flag_X = flag_C = ((src & dst & 1) + (src >> 1) + (dst >> 1)) >> 23;
+    flag_X = flag_C = ((src & dst) | (~res & (src | dst))) >> 23;
     flag_V = ((src ^ res) & (dst ^ res)) >> 24;
     flag_N = res >> 24;
     DREGu32((Opcode >> 9) & 7) = res;
@@ -30265,7 +30067,7 @@ OPCODE(0xD188)
     READ_LONG_F(adr, dst)
     res = dst + src + ((flag_X >> 8) & 1);
     flag_NotZ |= res;
-    flag_X = flag_C = ((src & dst & 1) + (src >> 1) + (dst >> 1)) >> 23;
+    flag_X = flag_C = ((src & dst) | (~res & (src | dst))) >> 23;
     flag_V = ((src ^ res) & (dst ^ res)) >> 24;
     flag_N = res >> 24;
     WRITE_LONG_F(adr, res)
@@ -30326,7 +30128,7 @@ OPCODE(0xD18F)
     READ_LONG_F(adr, dst)
     res = dst + src + ((flag_X >> 8) & 1);
     flag_NotZ |= res;
-    flag_X = flag_C = ((src & dst & 1) + (src >> 1) + (dst >> 1)) >> 23;
+    flag_X = flag_C = ((src & dst) | (~res & (src | dst))) >> 23;
     flag_V = ((src ^ res) & (dst ^ res)) >> 24;
     flag_N = res >> 24;
     WRITE_LONG_F(adr, res)
@@ -30387,7 +30189,7 @@ OPCODE(0xDF88)
     READ_LONG_F(adr, dst)
     res = dst + src + ((flag_X >> 8) & 1);
     flag_NotZ |= res;
-    flag_X = flag_C = ((src & dst & 1) + (src >> 1) + (dst >> 1)) >> 23;
+    flag_X = flag_C = ((src & dst) | (~res & (src | dst))) >> 23;
     flag_V = ((src ^ res) & (dst ^ res)) >> 24;
     flag_N = res >> 24;
     WRITE_LONG_F(adr, res)
@@ -30448,7 +30250,7 @@ OPCODE(0xDF8F)
     READ_LONG_F(adr, dst)
     res = dst + src + ((flag_X >> 8) & 1);
     flag_NotZ |= res;
-    flag_X = flag_C = ((src & dst & 1) + (src >> 1) + (dst >> 1)) >> 23;
+    flag_X = flag_C = ((src & dst) | (~res & (src | dst))) >> 23;
     flag_V = ((src ^ res) & (dst ^ res)) >> 24;
     flag_N = res >> 24;
     WRITE_LONG_F(adr, res)
@@ -31733,7 +31535,7 @@ OPCODE(0xE0B0)
             if (sft == 1)
 				res = (src >> 1) | ((flag_X & M68K_SR_X) << (32 - (M68K_SR_X_SFT + 1)));
             else
-				res = (src >> sft) | (src << (33 - sft)) | (((flag_X & M68K_SR_X) << (32 - (M68K_SR_X_SFT + 1))) >> (sft - 1));
+				res = LSR_32(src, sft) | (src << (33 - sft)) | (((flag_X & M68K_SR_X) << (32 - (M68K_SR_X_SFT + 1))) >> (sft - 1));
 
 			flag_X = ((src >> (sft - 1)) & 1) << M68K_SR_X_SFT;
         }
@@ -31875,7 +31677,7 @@ OPCODE(0xE120)
             RET(6)
         }
 
-        if (sft == 256) flag_C = src << M68K_SR_C_SFT;
+        if (sft == 8) flag_C = src << M68K_SR_C_SFT;
         else flag_C = 0;
         flag_X = flag_C;
         if (src) flag_V = M68K_SR_V;
@@ -31923,7 +31725,7 @@ OPCODE(0xE160)
             RET(6)
         }
 
-        if (sft == 65536) flag_C = src << M68K_SR_C_SFT;
+        if (sft == 16) flag_C = src << M68K_SR_C_SFT;
         else flag_C = 0;
         flag_X = flag_C;
         if (src) flag_V = M68K_SR_V;
@@ -31971,7 +31773,7 @@ OPCODE(0xE1A0)
             RET(8)
         }
 
-        if (sft == 0) flag_C = src << M68K_SR_C_SFT;
+        if (sft == 32) flag_C = src << M68K_SR_C_SFT;
         else flag_C = 0;
         flag_X = flag_C;
         if (src) flag_V = M68K_SR_V;
@@ -32194,7 +31996,7 @@ OPCODE(0xE1B0)
         if (sft != 0)
         {
             if (sft == 1) res = (src << 1) | ((flag_X >> ((M68K_SR_X_SFT + 1) - 1)) & 1);
-            else res = (src << sft) | (src >> (33 - sft)) | (((flag_X >> ((M68K_SR_X_SFT + 1) - 1)) & 1) << (sft - 1));
+            else res = LSL_32(src, sft) | (src >> (33 - sft)) | (((flag_X >> ((M68K_SR_X_SFT + 1) - 1)) & 1) << (sft - 1));
             flag_X = (src >> (32 - sft)) << M68K_SR_X_SFT;
         }
         else res = src;
