@@ -1,3 +1,40 @@
+uae4all, X7 Game's fork
+=======================
+
+The Amiga core of [X7 Game](https://github.com/MarsInsanity/X7Game), a firmware
+for the R36SX handheld (MIPS 74Kc at 900 MHz, one core). It is
+[angree/sf2000-uae-amiga-emulator](https://github.com/angree/sf2000-uae-amiga-emulator)
+at `49c7d1b`, made for Linux and RetroArch and for many more games. Every
+change is a commit of its own that says why.
+
+## What is different
+
+* **Disks:** it reads `.ipf` files, which are exact copies of the original
+  disks with their copy protection, and a `.zip` with all the disks of a game
+  (`x7disks.c`). Of about 2,500 `.ipf` games, about 2,000 run. 90 more need a
+  newer Amiga.
+* **Closer to the real machine:** the 68000's exceptions, the interrupts, the
+  copper, the timers and the disk drives, down to the cycle where a game or its
+  copy protection depends on it.
+* **60 Hz** for the American games that need it.
+* **Speed:** pictures are left out only when the sound runs low.
+* **Save states** go on with the memory sizes, the drives and the timers they
+  were saved with.
+* **Without a Kickstart ROM** there is a message, not a crash.
+
+## Building
+
+    make -f Makefile.libretro platform=unix CC=mipsel-linux-gcc CXX=mipsel-linux-g++
+
+makes `uae4all_libretro.so`. It needs zlib. Kickstart 1.3 goes into RetroArch's
+system folder as `kick13.rom`. The original's builds for the SF2000 and the
+GB300 have not been tried with these changes.
+
+`x7disks.c` is BSD-3-Clause (its IPF reader is MAME's), the rest is GPL-2.0.
+The original's readme follows.
+
+------------------------------------------------------------------------------
+
 # UAE4ALL for SF2000 / GB300
 
 World's first Amiga 500 emulator for Data Frog SF2000 and GB300 handheld devices. And they said it couldn't be done!
