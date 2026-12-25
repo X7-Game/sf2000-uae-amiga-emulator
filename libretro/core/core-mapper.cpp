@@ -156,6 +156,7 @@ static const unsigned int chipram_values[] = {0x80000, 0x100000, 0x200000};  // 
 extern unsigned prefs_chipmem_size;  // From memory.cpp
 int sf2000_ntsc = 0;       // X7 Game: 1 = an American Amiga with 60 Hz
 int sf2000_gap = 0;        // X7 Game: 1 = some odd bits in the gap of a track
+int sf2000_turn = 0;       // X7 Game: the disk turns so many bits further after a read
 // v074: Settings menu items and scrolling (added Save/Load State)
 // v091: Removed Save/Load State from menu (use Y button instead)
 // v111: Added Chip RAM option
@@ -397,6 +398,10 @@ static const char ntsc_games[] =
 // track in step with those before it (disk.cpp)
 static const char gap_games[] = " crazycarsii titan ";
 
+// X7 Game: games that stop when their own interrupt and a read of the disk
+// meet at the wrong moment. The disk comes by at another one (disk.cpp).
+static const char turn_games[] = " cyberworld paranoiacomplex timerunner ";
+
 static void sf2000_memory_for_game(void) {
     const char* p = strrchr(RPATH, '/');
     p = p ? p + 1 : RPATH;
@@ -428,6 +433,7 @@ static void sf2000_memory_for_game(void) {
         }
     if (strstr(start, "(USA") && strstr(ntsc_games, title)) sf2000_ntsc = 1;
     if (strstr(gap_games, title)) sf2000_gap = 1;
+    if (strstr(turn_games, title)) sf2000_turn = 24000;
 }
 
 // v067: Initialize config at startup (called from retro_load_game)

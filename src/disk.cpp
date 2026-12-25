@@ -36,7 +36,7 @@
 #include "savestate.h"
 #include "x7disks.h"
 
-extern int sf2000_gap; /* core-mapper.cpp */
+extern int sf2000_gap, sf2000_turn; /* core-mapper.cpp */
 #ifdef __LIBRETRO__
 #include <string>
 #include <sstream>
@@ -1586,7 +1586,8 @@ static int ipf_read_now (drive * drv)
 	    bits = 0;
 	}
     }
-    drv->mfmpos = pos;	/* the disk has turned meanwhile */
+    /* the disk has turned meanwhile */
+    drv->mfmpos = (pos + sf2000_turn) % drv->tracklen;
     return on;
 }
 
