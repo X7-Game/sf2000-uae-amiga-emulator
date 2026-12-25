@@ -1425,7 +1425,7 @@ void restore_ram_from_savestate(void)
 	if (allocated_bogomem > 0)
 	    map_banks (&bogomem_bank, 0xC0, allocated_bogomem >> 16, allocated_bogomem);
     }
-    CIA_restore_overlay ();
+    CIA_restore_ports ();
 
     /* Read chip RAM */
     if (chipmemory && allocated_chipmem > 0 && chip_filepos > 0) {

@@ -57,6 +57,7 @@ unsigned int ciaacra, ciaacrb, ciabcra, ciabcrb;
 unsigned long ciaata, ciaatb, ciabta, ciabtb;
 /* Computed by compute_passed_time.  */
 unsigned long ciaata_passed, ciaatb_passed, ciabta_passed, ciabtb_passed;
+static int div10_passed;
 
 unsigned long ciaatod, ciabtod, ciaatol, ciabtol, ciaaalarm, ciabalarm;
 int ciaatlatch, ciabtlatch;
@@ -124,6 +125,7 @@ static void compute_passed_time (void)
     unsigned long int ciaclocks = ccount / DIV10;
 
     ciaata_passed = ciaatb_passed = ciabta_passed = ciabtb_passed = 0;
+    div10_passed = ccount % DIV10;
 
     /* CIA A timers */
     if ((ciaacra & 0x21) == 0x01) {
@@ -718,22 +720,17 @@ void CIA_reset (void)
 
 }
 
-/* X7 Game: what is at address 0 after a state was loaded: the ROM as long as
+/* X7 Game: what the ports of the two CIAs hold, after a state was loaded: the
+ * power light, the drive lines, and what is at address 0: the ROM as long as
  * the Kickstart starts, the chip memory from then on */
-void CIA_restore_overlay (void)
+void CIA_restore_ports (void)
 {
+    gui_data.powerled = (~ciaapra & 2) >> 1;
+    DISK_restore_finish (ciabprb);
     if (ciaapra & 1)
 	map_banks (&kickmem_bank, 0, 32, 0x80000);
     else
 	map_banks (&chipmem_bank, 0, 32, allocated_chipmem);
-}
-
-/* v115: Reset div10 for savestate restore
- * div10 is static, so we need this helper function to reset it.
- * Called from savestate.cpp after restore to ensure consistent state. */
-void CIA_reset_div10(void)
-{
-    div10 = 0;
 }
 
 /* CIA memory access */
@@ -1000,7 +997,9 @@ uae_u8 *restore_cia (int num, uae_u8 *src)
     if (num) ciabtlatch = b & 1; else ciaatlatch = b & 1;	/* is TOD latched? */
     if (num) ciabtodon = b & 2; else ciaatodon = b & 2;		/* is TOD stopped? */
     if (num) {
-	div10 = CYCLE_UNIT * restore_u8 ();
+	b = restore_u8 ();
+	/* X7 Game: with bit 7 in half colour clocks, as of the timers above */
+	div10 = b & 0x80 ? (b & 0x7f) * (CYCLE_UNIT / 2) : 0;
     }
     return src;
 }
@@ -1080,7 +1079,7 @@ uae_u8 *save_cia (int num, int *len)
     save_u8 (b);
     if (num) {
 	/* Save extra state with CIAB.  */
-	save_u8 (div10 / CYCLE_UNIT);
+	save_u8 (0x80 | div10_passed / (CYCLE_UNIT / 2));
     }
     *len = dst - dstbak;
     return dstbak;

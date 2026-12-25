@@ -1031,12 +1031,24 @@ int disk_empty (int num)
 }
 
 static int step;
+static uae_u8 prevdata;
+
+/* the lights */
+static void drives_show (void)
+{
+    int dr;
+
+    for (dr = 0; dr < NUM_DRIVES; dr++) {
+	/* X7 Game: a drive that is not there does not run */
+	floppy[dr].state = !(disabled & (1 << dr)) && (!(selected & (1 << dr)) || !floppy[dr].motoroff);
+	update_drive_gui (dr);
+    }
+}
 
 void DISK_select (uae_u8 data)
 {
     int step_pulse, lastselected;
     int dr;
-    static uae_u8 prevdata;
 
 #ifdef DEBUG_DISK
     dbgf("disc.c : DISK_select 0x%X\n",data);
@@ -1076,11 +1088,7 @@ void DISK_select (uae_u8 data)
 	    }
 	}
     }
-    for (dr = 0; dr < NUM_DRIVES; dr++) {
-	/* X7 Game: a drive that is not there does not run */
-	floppy[dr].state = !(disabled & (1 << dr)) && (!(selected & (1 << dr)) || !floppy[dr].motoroff);
-	update_drive_gui (dr);
-    }
+    drives_show ();
     prevdata = data;
 }
 
@@ -1249,6 +1257,9 @@ static uae_u32 getonebit (uae_u16 * mfmbuf, int mfmpos, uae_u32 word)
 
 #define WORDSYNC_CYCLES 7 /* (~7 * 280ns = 2us) */
 
+/* where in their tables the line before ended */
+static int dskbytr_last = 0, wordsync_last = -1;
+
 /* emulate disk read dma for full horizontal line */
 static void disk_doupdate_read (drive * drv)
 {
@@ -1256,7 +1267,6 @@ static void disk_doupdate_read (drive * drv)
     int is_sync = 0;
     int j = 0, k = 1, l = 0;
     uae_u16 synccheck;
-    static int dskbytr_last = 0, wordsync_last = -1;
     int trackspeed = drv->trackspeed;
 
 #ifdef DEBUG_DISK
@@ -1763,6 +1773,44 @@ void DISK_reset (void)
 
 /* Disk save/restore code */
 
+#define DISK_STATE_MORE 0x5837
+
+/* X7 Game: after a state was loaded: its disks are in at once, the drive lines
+ * are as the program set them last, and nothing is left of this line */
+void DISK_restore_finish (uae_u8 data)
+{
+    int dr;
+
+    for (dr = 0; dr < NUM_DRIVES; dr++) {
+	drive *drv = floppy + dr;
+	if (real_changed_df[dr] && strcmp (prefs_df[dr], changed_df[dr])) {
+	    int change = drv->dskchange, pos = drv->mfmpos;
+	    drive_eject (drv);
+	    strcpy (prefs_df[dr], changed_df[dr]);
+	    drive_insert (drv, dr, prefs_df[dr]);
+	    drv->dskchange = change;
+	    drv->mfmpos = pos;
+	}
+	real_changed_df[dr] = 0;
+	drv->dskchange_time = 0;
+	drv->steplimit = 0;
+    }
+    selected = ((data >> 3) & 15) | disabled;
+    side = 1 - ((data >> 2) & 1);
+    direction = (data >> 1) & 1;
+    step = data & 1;
+    prevdata = data;
+    drives_show ();
+
+    memset (disk_sync, 0, sizeof disk_sync);
+    dma_tab[0] = 0xffffffff;
+    dskbytr_last = 0;
+    dskbytr_cycle[0] = 0;
+    dskbytr_cycle[1] = 255;
+    wordsync_last = -1;
+    wordsync_cycle[0] = 255;
+}
+
 void DISK_save_custom (uae_u32 *pdskpt, uae_u16 *pdsklength, uae_u16 *pdsksync, uae_u16 *pdskdatr, uae_u16 *pdskbytr)
 {
     if(pdskpt) *pdskpt = dskpt;
@@ -1782,7 +1830,7 @@ void DISK_restore_custom (uae_u32 pdskpt, uae_u16 pdsklength, uae_u16 pdskdatr, 
 uae_u8 *restore_disk(int num,uae_u8 *src)
 {
     drive *drv;
-    uae_u32 drive_id, mfmpos;
+    uae_u32 drive_id, mfmpos, more;
     int state;
     uae_u8 cyl, dskready, drive_id_scnt;
 
@@ -1792,7 +1840,7 @@ uae_u8 *restore_disk(int num,uae_u8 *src)
     dskready=restore_u8 ();
     drive_id_scnt=restore_u8 ();
     mfmpos = restore_u32 ();
-    restore_u32 ();
+    more = restore_u32 ();
 
     if (num<NUM_DRIVES)
     {
@@ -1805,6 +1853,16 @@ uae_u8 *restore_disk(int num,uae_u8 *src)
        		drv->motoroff = (state & 1) ? 0 : 1;
     	drv->cyl = cyl;
     	drv->dskready = dskready;
+	/* X7 Game: a state of before says nothing about these three */
+	if ((more >> 16) == DISK_STATE_MORE) {
+	    drv->dskchange = more & 1;
+	    drv->dskready_time = (more >> 4) & 15;
+	    linecounter = (more >> 8) & 15;
+	} else {
+	    drv->dskchange = !*src;	/* no disk in it */
+	    drv->dskready_time = (state & 1) && !dskready ? 5 : 0;
+	    linecounter = 0;
+	}
     	drv->drive_id_scnt = drive_id_scnt;
     	drv->mfmpos = mfmpos;
     	strncpy(changed_df[num],(char *)src,DISK_PATH_LEN-1);
@@ -1862,7 +1920,7 @@ uae_u8 *save_disk(int num,int *len)
     drive *drv;
 
     /* v088: Use arena allocator if available */
-    dstbak = dst = (uae_u8 *)(savestate_use_arena ? savestate_arena_alloc(2+1+1+1+1+4+4+DISK_PATH_LEN) : malloc(2+1+1+1+1+4+4+DISK_PATH_LEN));
+    dstbak = dst = (uae_u8 *)(savestate_use_arena ? savestate_arena_alloc(4+1+1+1+1+4+4+DISK_PATH_LEN) : malloc(4+1+1+1+1+4+4+DISK_PATH_LEN));
     if (num<NUM_DRIVES)
     {
     	drv = &floppy[num];
@@ -1872,7 +1930,8 @@ uae_u8 *save_disk(int num,int *len)
     	save_u8 (drv->dskready);	    /* dskready */
     	save_u8 (drv->drive_id_scnt);   /* id mode position */
     	save_u32 (drv->mfmpos);	    /* disk position */
-    	save_u32 (0);		    /* CRC of disk image */
+	/* CRC of disk image. X7 Game: what the program may be waiting for */
+	save_u32 (((uae_u32) DISK_STATE_MORE << 16) | linecounter << 8 | drv->dskready_time << 4 | (drv->dskchange != 0));
     	strcpy ((char *)dst, prefs_df[num]);/* image name */
     }
     else

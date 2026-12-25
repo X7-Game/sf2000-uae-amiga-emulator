@@ -8,6 +8,7 @@
 
 extern void DISK_init (void);
 extern void DISK_select (uae_u8 data);
+extern void DISK_restore_finish (uae_u8 data);
 extern uae_u8 DISK_status (void);
 extern void disk_eject (int num);
 extern int disk_empty (int num);

@@ -67,7 +67,7 @@
 #include "savestate.h"
 #include "sf2000_diag.h"
 #include "events.h"  /* v113: For eventtab sync after restore */
-#include "cia.h"     /* v115: For CIA_calctimers, CIA_reset_div10 */
+#include "cia.h"     /* v115: For CIA_calctimers */
 
 /* v118: For reset_drawing() - fixes "kasza" bug
  * Using extern instead of #include "drawing.h" to avoid xcolnr dependency issues */
@@ -123,8 +123,8 @@ extern unsigned long ciaala, ciaalb, ciabla, ciablb;  /* CIA timer latches */
 extern unsigned int ciaacra, ciaacrb, ciabcra, ciabcrb;  /* CIA control regs */
 extern void CIA_calctimers(void);  /* Recalculates eventtab[ev_cia] */
 
-/* v115: div10 is static in cia.cpp, so we need to reset it via function */
-extern void CIA_reset_div10(void);
+/* X7 Game: the beam, the copper and the blitter after a state was loaded */
+extern void custom_restore_finish (void);
 
 // SF2000 firmware file functions (exported by firmware)
 extern "C" int fs_open(const char *path, int flags, int perms);
@@ -1189,33 +1189,10 @@ bool restore_state_from_buffer(const void *buffer, size_t size)
     savestate_state = 0;
     write_log("v115: Step 1 - savestate_state = 0\n");
 
-    /* STEP 2: DISABLE CIA event to prevent immediate trigger!
-     * This is the CRITICAL fix - prevents do_cycles from calling CIA_handler
-     * before we have a chance to properly reinitialize */
-    eventtab[ev_cia].active = 0;
-    write_log("v115: Step 2 - eventtab[ev_cia].active = 0 (disabled)\n");
-
-    /* STEP 3: Sync ALL event oldcycles to current cycles (v113 fix, kept) */
-    {
-        int i;
-        unsigned long current_cycles = get_cycles();
-        for (i = 0; i < ev_max; i++) {
-            eventtab[i].oldcycles = current_cycles;
-        }
-        write_log("v115: Step 3 - All eventtab[].oldcycles synced to %lu\n", current_cycles);
-    }
-
-    /* STEP 4: Reset div10 to 0 (NEW in v115!)
-     * div10 is the fractional remainder in CIA clock calculation.
-     * After restore, it's from a different context - reset it! */
-    CIA_reset_div10();
-    write_log("v115: Step 4 - div10 reset to 0\n");
-
-    /* STEP 5: Reset CIA timers to SAFE maximum values (like v092 fix in CIA_reset)
-     * This prevents any timer boundary condition issues.
-     * The game will reset timers to proper values as needed. */
-    ciaata = ciaatb = ciabta = ciabtb = 0xFFFF;
-    write_log("v115: Step 5 - CIA timers reset to 0xFFFF (safe max)\n");
+    /* X7 Game: the beam, the copper and the blitter as in the state. The
+     * timers of the CIAs stay as restore_cia() read them, too: all events are
+     * made anew from them, so none can lie in the past. */
+    custom_restore_finish ();
 
     /* STEP 6: Call CIA_calctimers() to properly recalculate event timing!
      * This is what was MISSING in v113/v114!
@@ -1289,6 +1266,7 @@ bool restore_state_from_buffer(const void *buffer, size_t size)
      * - eventtab[ev_audio].oldcycles = get_cycles()
      * - eventtab[ev_audio].evtime = get_cycles() + best channel evtime */
     schedule_audio();
+    events_schedule ();	/* X7 Game: an event that is passed over never comes */
     write_log("v116: Step 4 - schedule_audio() called, ev_audio properly scheduled\n");
 
     write_log("v116: ═══ AUDIO FIX COMPLETE ═══\n");
@@ -1331,36 +1309,10 @@ bool restore_state_from_buffer(const void *buffer, size_t size)
      * FIX: Call reset_drawing() after every restore!
      * ═══════════════════════════════════════════════════════════════════════ */
 
-    /* ═══════════════════════════════════════════════════════════════════════
-     * v153: HYBRID APPROACH - Best of v140 + v145!
-     * ═══════════════════════════════════════════════════════════════════════
-     *
-     * PROBLEM:
-     * - v140: Multiple loads work (Benefactor), but 1st load fails for some games
-     * - v145: 1st load works for ALL games, but 2nd/3rd loads fail
-     *
-     * SOLUTION:
-     * - 1st load: Use v145 method (full reinit - BPLCON0, calcdiw, diwstate)
-     * - 2nd+ load: Use v140 method (only reset_drawing - no extra reinits)
-     *
-     * Theory: On 1st load, the emulator needs full mode reinit to pick up
-     * the correct display mode from saved state. On 2nd+ loads, the mode
-     * is already correct but the extra reinits cause accumulated problems.
-     * ═══════════════════════════════════════════════════════════════════════ */
-
-    static int load_count = 0;
-    load_count++;
-
-    write_log("v153: HYBRID RESTORE - load #%d\n", load_count);
-
-    /* ALWAYS do reset_drawing() - this is common to both v140 and v145 */
+    /* X7 Game: the same at every load. A second load took the display mode of
+     * the picture before it. */
     reset_drawing();
-    write_log("v153: reset_drawing() called\n");
-
-    if (load_count == 1) {
-        /* ═══ 1st LOAD: Use v145 method (full reinit) ═══ */
-        write_log("v153: 1st load - using v145 FULL REINIT method\n");
-
+    {
         /* v145: init_hardware_frame - resets line tracking vars */
         init_hardware_frame_wrapper();
         write_log("v153: init_hardware_frame() called\n");
@@ -1382,13 +1334,7 @@ bool restore_state_from_buffer(const void *buffer, size_t size)
         expand_sprres_wrapper();
         write_log("v153: expand_sprres() called\n");
 
-    } else {
-        /* ═══ 2nd+ LOAD: Use v140 method (minimal) ═══ */
-        write_log("v153: load #%d - using v140 MINIMAL method (only reset_drawing)\n", load_count);
-        /* Nothing else! Just reset_drawing() which was already called above */
     }
-
-    write_log("v153: ═══ RESTORE COMPLETE (load #%d) ═══\n", load_count);
 
     return true;
 }

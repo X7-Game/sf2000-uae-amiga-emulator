@@ -4090,6 +4090,51 @@ extern SDLKey vkbd_button4;
 #define RW restore_u16 ()
 #define RL restore_u32 ()
 
+/* X7 Game: where in its line the beam was, in half colour clocks */
+static int restored_pos;
+
+/* X7 Game: after a state was loaded. It was saved in the first line of a
+ * frame, with the blitter idle. The beam and the copper go on from there.
+ * What this session was about to do with the blitter, the copper and the disk
+ * must not happen any more: it would write into the memory of the state. */
+void custom_restore_finish (void)
+{
+    int i;
+
+    for (i = 0; i < ev_max; i++) {
+	eventtab[i].active = 0;
+	eventtab[i].oldcycles = get_cycles ();
+    }
+    if (restored_pos >= maxhpos * 2)
+	restored_pos = 0;
+    eventtab[ev_hsync].active = 1;
+    eventtab[ev_hsync].oldcycles -= restored_pos * (CYCLE_UNIT / 2);
+    eventtab[ev_hsync].evtime = eventtab[ev_hsync].oldcycles + maxhpos * CYCLE_UNIT;
+    events_schedule ();
+    vpos = 0;
+    update_current_hpos ();
+
+    /* What the registers of the sprites say. A sprite whose registers a
+     * program writes once stays where it is, and a wrong count of the armed
+     * ones hides them all. */
+    nr_armed = 0;
+    for (i = 0; i < MAX_SPRITES; i++) {
+	spr[i].xpos = ((sprpos[i] & 0xFF) << 1) + (sprctl[i] & 1);
+	spr[i].vstart = (sprpos[i] >> 8) | ((sprctl[i] << 6) & 0x100);
+	spr[i].vstop = (sprctl[i] >> 8) | ((sprctl[i] << 7) & 0x100);
+	spr[i].state = SPR_waiting_start;
+	nr_armed += spr[i].armed;
+    }
+
+    bltstate = BLT_done;
+    cop_state.ip = cop1lc;
+    cop_state.state = COP_read1;
+    cop_state.vpos = 0;
+    cop_state.hpos = 0;
+    cop_state.ignore_next = 0;
+    compute_spcflag_copper ();
+}
+
 uae_u8 *restore_custom (uae_u8 *src)
 {
     uae_u16 dsklen, dskbytr, dskdatr, u16;
@@ -4103,7 +4148,7 @@ uae_u8 *restore_custom (uae_u8 *src)
     RW;				/* 000 ? */
     RW;				/* 002 DMACONR */
     RW;				/* 004 VPOSR */
-    RW;				/* 006 VHPOSR */
+    restored_pos = (RW & 0xff) * 2; /* 006 VHPOSR */
     dskdatr = RW;		/* 008 DSKDATR */
     RW;				/* 00A JOY0DAT */
     RW;				/* 00C JOY1DAT */
@@ -4121,7 +4166,9 @@ uae_u8 *restore_custom (uae_u8 *src)
     RW;				/* 026 DSKDAT */
     RW;				/* 028 REFPTR */
     lof = RW;			/* 02A VPOSW */
-    RW;				/* 02C VHPOSW */
+    u16=RW;			/* 02C VHPOSW */
+    if (u16 & 0x8000)
+	restored_pos = u16 & 0x7fff;
     u16=RW; COPCON(u16);	/* 02E COPCON */
     RW;				/* 030 SERDAT* */
     RW;				/* 032 SERPER* */
@@ -4275,7 +4322,8 @@ uae_u8 *save_custom (int *len)
     SW (0);			/* 026 DSKDAT */
     SW (0);			/* 028 REFPTR */
     SW (lof);			/* 02A VPOSW */
-    SW (0);			/* 02C VHPOSW */
+    /* 02C VHPOSW. X7 Game: how far the line is, in half colour clocks */
+    SW (0x8000 | (get_cycles () - eventtab[ev_hsync].oldcycles) / (CYCLE_UNIT / 2));
     SW (copcon);		/* 02E COPCON */
     SW (0); //serper);		/* 030 SERDAT * */
     SW (0); //serdat);		/* 032 SERPER * */

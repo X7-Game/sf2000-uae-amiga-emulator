@@ -893,6 +893,11 @@ uae_u8 *restore_cpu (uae_u8 *src)
     _68k_mspreg = restore_u32 ();
     /* uae_regs.isp = */ restore_u32 ();
     _68k_sreg = restore_u16 ();
+    /* X7 Game: no interrupt of this session; restore_custom() sets the state's */
+#ifdef FAME_INTERRUPTS_PATCH
+    uae4all_go_interrupt=0;
+#endif
+    M68KCONTEXT.interrupts[0]=0;
     l = restore_u32();
     if (l & CPUMODE_HALT) {
 	M68KCONTEXT.execinfo|=0x0080;

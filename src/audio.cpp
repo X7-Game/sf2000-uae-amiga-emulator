@@ -64,7 +64,9 @@ static unsigned long next_sample_evtime;
  * This forces update_audio() to recalibrate timing from scratch. */
 void audio_reset_last_cycles(void)
 {
-    last_cycles = 0;  /* v117: Use 0, not get_cycles()! */
+    /* X7 Game: the sound is at the start of the line. With 0 here it ran up
+     * to 2.4 seconds ahead, as long as this session's clock had gone. */
+    last_cycles = eventtab[ev_hsync].oldcycles;
 }
 
 void audio_reset_sample_evtime(void)
