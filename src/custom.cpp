@@ -1191,6 +1191,10 @@ static _INLINE_ void record_color_change (int hpos, int regno, unsigned long val
     if (thisline_decision.ctable == -1)
 	remember_ctable ();
 
+    /* X7 Game: some games fill the list; the lines after that get the colours
+     * they begin with. */
+    if (next_color_change >= MAX_COLOR_CHANGE)
+	return;
     curr_color_changes[next_color_change].linepos = hpos;
     curr_color_changes[next_color_change].regno = regno;
     curr_color_changes[next_color_change++].value = value;
@@ -1260,6 +1264,9 @@ static _INLINE_ void record_sprite (int line, int num, int sprxp, uae_u16 *_GCCR
     int dbl = 0;
     unsigned int mask = 0;
 
+    /* X7 Game: e[1] is written, too */
+    if (next_sprite_entry >= MAX_SPRITE_ENTRY - 1)
+	return;
     /* Try to coalesce entries if they aren't too far apart.  */
     if (! next_sprite_forced && e[-1].max + 16 >= sprxp) {
 	e--;
