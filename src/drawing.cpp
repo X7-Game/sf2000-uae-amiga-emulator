@@ -98,6 +98,7 @@ extern int uae_led_base_line;
 // When stretch is active, LEDs are drawn in libretro-core.cpp AFTER stretch operation
 extern int sf2000_v_stretch;
 // v109: Show LEDs option (0=OFF, 1=ON)
+extern int disk_lights; // disk.cpp
 extern int sf2000_show_leds;
 
 /* Lookup tables for dual playfields.  The dblpf_*1 versions are for the case
@@ -2132,7 +2133,7 @@ static _INLINE_ void finish_drawing_frame (void)
 #endif
 	back_powerled=gui_data.powerled;
 	// v109: Skip LED drawing when Y-Stretch is active OR show_leds is OFF
-	if (sf2000_v_stretch == 0 && sf2000_show_leds) {
+	if (sf2000_v_stretch == 0 && sf2000_show_leds && disk_lights) {
 		// v102: Use uae_led_base_line for LED position (accounts for y_offset)
 		for (i = 0; i < TD_TOTAL_HEIGHT; i++) {
 			int line = uae_led_base_line - TD_TOTAL_HEIGHT + i;

@@ -1077,7 +1077,8 @@ void DISK_select (uae_u8 data)
 	}
     }
     for (dr = 0; dr < NUM_DRIVES; dr++) {
-	floppy[dr].state = (!(selected & (1 << dr))) | !floppy[dr].motoroff;
+	/* X7 Game: a drive that is not there does not run */
+	floppy[dr].state = !(disabled & (1 << dr)) && (!(selected & (1 << dr)) || !floppy[dr].motoroff);
 	update_drive_gui (dr);
     }
     prevdata = data;
@@ -1516,6 +1517,19 @@ static int ipf_read_now (drive * drv)
     return on;
 }
 
+/* X7 Game: the lights cover a part of the picture, so they show only while a
+ * program reads a disk and for a second after that. The motor says little:
+ * many games leave it on. */
+int disk_lights;
+
+void DISK_vsync (void)
+{
+    if (dskdmaen > 1)
+	disk_lights = 50;
+    else if (disk_lights)
+	disk_lights--;
+}
+
 void DSKLEN (uae_u16 v, int hpos)
 {
 #ifdef DEBUG_DISK
@@ -1532,6 +1546,7 @@ void DSKLEN (uae_u16 v, int hpos)
     dsklength = v & 0x3ffe;
     if (dskdmaen <= 1)
 	return;
+    disk_lights = 50;
     if (v & 0x4000)
 	dskdmaen = 3;
 #ifdef DEBUG_DISK

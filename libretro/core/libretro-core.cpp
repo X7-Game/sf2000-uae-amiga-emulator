@@ -113,6 +113,7 @@ extern int mainMenu_vpos;      // from retrogfx.cpp
 extern int sf2000_y_offset;       // from core-mapper.cpp (-50 to +50)
 extern int sf2000_pos_correction; // v101: from core-mapper.cpp (0=OFF, 1=ON)
 extern int sf2000_v_stretch;      // from core-mapper.cpp (0 to 32)
+extern int disk_lights;           // disk.cpp
 extern int sf2000_show_leds;      // v109: from core-mapper.cpp (0=OFF, 1=ON)
 
 // v097: Global variable for Y-offset accessible from drawing.cpp
@@ -843,7 +844,7 @@ void retro_run(void)
 
        // v109: Draw LEDs on stretch_buffer AFTER stretch (fixed position)
        // Only draw if show_leds is ON
-       if (sf2000_show_leds) {
+       if (sf2000_show_leds && disk_lights) {
            draw_leds_on_stretch_buffer();
        }
 

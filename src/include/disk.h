@@ -18,6 +18,7 @@ extern void disk_shuffle (void);
 extern const char* disk_get_name (int drive, char* buf, int max_len);
 extern int disk_get_multidisk_count (void);
 extern void DISK_check_change (void);
+extern void DISK_vsync (void);
 extern FILE *DISK_validate_filename (const char *, int, int *);
 extern void DISK_handler (void);
 extern void DISK_update (int vpos);

@@ -3378,6 +3378,7 @@ static void vsync_handler (void)
     if (ievent_alive > 0)
 	ievent_alive--;
     CIA_vsync_handler ();
+    DISK_vsync ();
     uae4all_prof_end(7);
 }
 
