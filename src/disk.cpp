@@ -1200,8 +1200,8 @@ static void disk_doupdate_write (drive * drv)
 #endif
     int hpos = disk_hpos;
     while (hpos < (maxhpos << 8)) {
-	drv->mfmpos++;
-	drv->mfmpos %= drv->tracklen;
+	if (++drv->mfmpos >= drv->tracklen)
+	    drv->mfmpos %= drv->tracklen;
 	if (!drv->mfmpos) {
 	    disk_sync[hpos >> 8] |= DISK_INDEXSYNC;
 #ifdef DEBUG_DISK
@@ -1275,7 +1275,7 @@ static void disk_doupdate_read (drive * drv)
     dskbytr_tab[0] = dskbytr_tab[dskbytr_last];
 
     if (wordsync_last >= 0 && maxhpos - wordsync_cycle[wordsync_last] < WORDSYNC_CYCLES)
-	wordsync_cycle[l++] = (maxhpos - wordsync_cycle[wordsync_last]) - WORDSYNC_CYCLES;
+	wordsync_cycle[l++] = wordsync_cycle[wordsync_last] - maxhpos;	/* began in the line before */
     wordsync_last = -1;
 
     while (hpos < (maxhpos << 8)) {
@@ -1283,8 +1283,8 @@ static void disk_doupdate_read (drive * drv)
 	    word = getonebit (drv->bigmfmbuf, drv->mfmpos, word);
 	else
 	    word <<= 1;
-	drv->mfmpos++;
-	drv->mfmpos %= drv->tracklen;
+	if (++drv->mfmpos >= drv->tracklen)
+	    drv->mfmpos %= drv->tracklen;
 	if (!drv->mfmpos) {
 	    if (drv->ipf_nweak)
 		x7ipf_weak_refill ((uint16_t *)drv->bigmfmbuf,
@@ -1436,7 +1436,7 @@ while(count--) {
 	if (drv->motoroff)
 	    continue;
 	if (selected & (1 << dr)) {
-	    drv->mfmpos += count *((maxhpos << 8) / drv->trackspeed);
+	    drv->mfmpos += (maxhpos << 8) / drv->trackspeed;
 	    drv->mfmpos %= drv->tracklen;
 	    continue;
 	}
@@ -1624,9 +1624,9 @@ uae_u16 DSKBYTR (int hpos)
     dskbytr_tab[i] &= ~0x8000;
     if (wordsync_cycle[0] != 255) {
 	i = 0;
-	while (hpos < wordsync_cycle[i])
+	while (wordsync_cycle[i + 1] != 255 && hpos >= wordsync_cycle[i + 1])
 	    i++;
-	if (hpos - wordsync_cycle[i] <= WORDSYNC_CYCLES)
+	if (hpos >= wordsync_cycle[i] && hpos - wordsync_cycle[i] <= WORDSYNC_CYCLES)
 	    v |= 0x1000;
     }
     if (dskdmaen && (dmacon & 0x210) == 0x210)

@@ -131,6 +131,13 @@ unsigned mispcflags=0;
 int in_m68k_go = 0;
 #endif
 
+/* The CPU cycles since the chips were last brought up to date: the CPU runs up
+ * to a whole line at a time. */
+int m68k_cycles_run (void)
+{
+	return m68k_get_cycles_counter()-M68KCONTEXT.cycles_counter;
+}
+
 static int do_specialties (int cycles)
 {
     if (mispcflags & SPCFLAG_COPPER)

@@ -1803,7 +1803,15 @@ static _INLINE_ void VPOSW (uae_u16 v)
      */
 }
 
-#define VHPOSR() ((vpos << 8) | current_hpos ())
+/* where the beam is at the very cycle at which the CPU reads a register */
+extern int m68k_cycles_run (void);
+static __inline__ int exact_hpos (void)
+{
+    int h = (get_cycles () - eventtab[ev_hsync].oldcycles + m68k_cycles_run () * (CYCLE_UNIT / 2)) / CYCLE_UNIT;
+    return h < maxhpos ? h : maxhpos - 1;
+}
+
+#define VHPOSR() ((vpos << 8) | exact_hpos ())
 #define COP1LCH(V) cop1lc = (cop1lc & 0xffff) | ((uae_u32)V << 16)
 #define COP1LCL(V) cop1lc = (cop1lc & ~0xffff) | (V & 0xfffe)
 #define COP2LCH(V) cop2lc = (cop2lc & 0xffff) | ((uae_u32)V << 16)
@@ -3772,7 +3780,7 @@ static __inline__ uae_u32 REGPARAM2 custom_wget_1 (uaecptr addr)
      case 0x012: v = POT0DAT (); break;
      case 0x016: v = POTGOR (); break;
      case 0x018: v = 0; break;
-     case 0x01A: v = DSKBYTR (current_hpos ()); break;
+     case 0x01A: v = DSKBYTR (exact_hpos ()); break;
      case 0x01C: v = INTENAR (); break;
      case 0x01E: v = INTREQR (); break;
      case 0x07C: v = DENISEID (); break;
