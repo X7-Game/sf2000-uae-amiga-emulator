@@ -154,6 +154,7 @@ extern unsigned prefs_bogomem_size;  // From memory.cpp
 int sf2000_chipram = 0;    // Default: 512KB
 static const unsigned int chipram_values[] = {0x80000, 0x100000, 0x200000};  // 512KB, 1MB, 2MB
 extern unsigned prefs_chipmem_size;  // From memory.cpp
+int sf2000_ntsc = 0;       // X7 Game: 1 = an American Amiga with 60 Hz
 // v074: Settings menu items and scrolling (added Save/Load State)
 // v091: Removed Save/Load State from menu (use Y button instead)
 // v111: Added Chip RAM option
@@ -273,7 +274,8 @@ static int sf2000_save_config(void) {
         "pos_correction=%d\n"
         "v_stretch=%d\n"
         "mouse_speed=%d\n"
-        "show_leds=%d\n",
+        "show_leds=%d\n"
+        "ntsc=%d\n",
         sf2000_kickstart,
         sf2000_slowram,
         sf2000_chipram,
@@ -287,7 +289,8 @@ static int sf2000_save_config(void) {
         sf2000_pos_correction,
         sf2000_v_stretch,
         sf2000_mouse_speed,
-        sf2000_show_leds);
+        sf2000_show_leds,
+        sf2000_ntsc);
 
     // Write using firmware function
     ssize_t written = fs_write(fd, buf, len);
@@ -340,6 +343,7 @@ static int sf2000_load_config(void) {
             else if (sscanf(line, "v_stretch=%d", &val) == 1) sf2000_v_stretch = val;
             else if (sscanf(line, "mouse_speed=%d", &val) == 1) sf2000_mouse_speed = val;
             else if (sscanf(line, "show_leds=%d", &val) == 1) sf2000_show_leds = val;
+            else if (sscanf(line, "ntsc=%d", &val) == 1) sf2000_ntsc = val;
         }
         line = next;
     }
@@ -383,6 +387,11 @@ static const struct { int chipram, slowram; const char* titles; } memory_games[]
     {1, 0, " crazycars lancaster lollypop warlock "},
 };
 
+// X7 Game: American versions that stop when the Amiga has 50 Hz
+static const char ntsc_games[] =
+    " airsupport atomino battlesquadron carthage leander lemmings nightdawn "
+    "ork robocop3d shadowofbeastiii ";
+
 static void sf2000_memory_for_game(void) {
     const char* p = strrchr(RPATH, '/');
     p = p ? p + 1 : RPATH;
@@ -412,6 +421,7 @@ static void sf2000_memory_for_game(void) {
             sf2000_chipram = memory_games[i].chipram;
             sf2000_slowram = memory_games[i].slowram;
         }
+    if (strstr(start, "(USA") && strstr(ntsc_games, title)) sf2000_ntsc = 1;
 }
 
 // v067: Initialize config at startup (called from retro_load_game)

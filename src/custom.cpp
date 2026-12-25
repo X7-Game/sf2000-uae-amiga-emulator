@@ -170,6 +170,7 @@ static int vblank_hz = VBLANK_HZ_PAL;
 unsigned long syncbase=200000000;
 static int fmode;
 unsigned int beamcon0, new_beamcon0;
+extern int sf2000_ntsc; /* core-mapper.cpp */
 
 #define MAX_SPRITES 8
 
@@ -1794,9 +1795,7 @@ static __inline__ uae_u16 ADKCONR (void)
 }
 static __inline__ uae_u16 VPOSR (void)
 {
-    unsigned int csbit = 0;
-    csbit |= 0;
-    csbit |= 0;
+    unsigned int csbit = beamcon0 & 0x20 ? 0 : 0x1000; /* an NTSC Agnus */
     return (vpos >> 8) | lof | csbit;
 }
 static _INLINE_ void VPOSW (uae_u16 v)
@@ -3610,7 +3609,7 @@ void customreset (void)
     hdiwstate = DIW_waiting_start;
     currcycle = 0;
 
-    new_beamcon0 = 0x20;
+    new_beamcon0 = sf2000_ntsc ? 0 : 0x20;
     init_hz ();
 
     audio_reset ();

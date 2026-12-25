@@ -110,6 +110,7 @@ extern char *gfx_mem;
 
 // v094: Y-offset and V-stretch
 extern int mainMenu_vpos;      // from retrogfx.cpp
+extern int sf2000_ntsc;           // from core-mapper.cpp (1 = 60 Hz)
 extern int sf2000_y_offset;       // from core-mapper.cpp (-50 to +50)
 extern int sf2000_pos_correction; // v101: from core-mapper.cpp (0=OFF, 1=ON)
 extern int sf2000_v_stretch;      // from core-mapper.cpp (0 to 32)
@@ -644,7 +645,7 @@ void retro_get_system_av_info(struct retro_system_av_info *info)
 {
    //FIXME handle vice PAL/NTSC
    struct retro_game_geometry geom = { retrow, retroh, retrow, retroh,4.0 / 3.0 };
-   struct retro_system_timing timing = { 50.0, 48000.0 };
+   struct retro_system_timing timing = { sf2000_ntsc ? 60.0 : 50.0, 48000.0 };
 
    info->geometry = geom;
    info->timing   = timing;
