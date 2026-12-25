@@ -718,6 +718,16 @@ void CIA_reset (void)
 
 }
 
+/* X7 Game: what is at address 0 after a state was loaded: the ROM as long as
+ * the Kickstart starts, the chip memory from then on */
+void CIA_restore_overlay (void)
+{
+    if (ciaapra & 1)
+	map_banks (&kickmem_bank, 0, 32, 0x80000);
+    else
+	map_banks (&chipmem_bank, 0, 32, allocated_chipmem);
+}
+
 /* v115: Reset div10 for savestate restore
  * div10 is static, so we need this helper function to reset it.
  * Called from savestate.cpp after restore to ensure consistent state. */

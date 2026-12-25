@@ -19,6 +19,7 @@
 #include "events.h"
 #include "m68k/m68k_intrf.h"
 #include "autoconf.h"
+#include "cia.h"
 #include "savestate.h"
 
 #include "zfile.h"
@@ -52,6 +53,7 @@ uae_u32 allocated_a3000mem;
 
 static long chip_filepos;
 static long bogo_filepos;
+static unsigned chip_state_size, bogo_state_size;
 static long rom_filepos;
 
 #ifdef USE_LIB7Z
@@ -1411,6 +1413,20 @@ void restore_ram_from_savestate(void)
     write_log("v084: restore_ram_from_savestate: chip_filepos=%ld, bogo_filepos=%ld\n",
               chip_filepos, bogo_filepos);
 
+    /* X7 Game: the game goes on with the memory it was saved with, whatever
+     * the setting is now. allocate_memory() reads the memory as well. */
+    if ((chip_state_size != allocated_chipmem || bogo_state_size != allocated_bogomem) &&
+	(chip_state_size == 0x80000 || chip_state_size == 0x100000 || chip_state_size == 0x200000) &&
+	bogo_state_size <= 0x180000 && (bogo_state_size & 0x7ffff) == 0) {
+	prefs_chipmem_size = chip_state_size;
+	prefs_bogomem_size = bogo_state_size;
+	allocate_memory ();
+	map_banks (&custom_bank, 0xC0, 0x1C, 0);
+	if (allocated_bogomem > 0)
+	    map_banks (&bogomem_bank, 0xC0, allocated_bogomem >> 16, allocated_bogomem);
+    }
+    CIA_restore_overlay ();
+
     /* Read chip RAM */
     if (chipmemory && allocated_chipmem > 0 && chip_filepos > 0) {
         savestate_fseek(chip_filepos, SEEK_SET);
@@ -1708,11 +1724,13 @@ void restore_cram (int len, long filepos)
 {
     chip_filepos = filepos;
     compressed_size=len;
+    chip_state_size = len;
 }
 
 void restore_bram (int len, long filepos)
 {
     bogo_filepos = filepos;
+    bogo_state_size = len;
 }
 
 uae_u8 *restore_rom (uae_u8 *src)
