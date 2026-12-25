@@ -1722,9 +1722,12 @@ void DISK_reset (void)
 
     disk_hpos = 0;
     disk_data_used = 0;
+    /* X7 Game: a drive without a disk is not there. Each drive takes memory,
+     * and some games do not start with more than one. */
     disabled = 0;
-    for (i = NUM_DRIVES; i < 4; i++)
-	disabled |= 1 << i;
+    for (i = 1; i < 4; i++)
+	if (i >= NUM_DRIVES || disk_empty (i))
+	    disabled |= 1 << i;
     dma_tab[0] = 0xffffffff;
     dskbytr_cycle[0] = 0;
     dskbytr_cycle[1] = 255;

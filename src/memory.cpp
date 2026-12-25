@@ -366,6 +366,8 @@ static void bogomem_bput (uaecptr, uae_u32) REGPARAM;
 static int bogomem_check (uaecptr addr, uae_u32 size) REGPARAM;
 static uae_u8 *bogomem_xlate (uaecptr addr) REGPARAM;
 
+/* X7 Game: the CPU core goes to this memory directly, in the byte order of the
+ * chip memory */
 uae_u32 REGPARAM2 bogomem_lget (uaecptr addr)
 {
 #ifdef DEBUG_MEMORY
@@ -375,7 +377,7 @@ uae_u32 REGPARAM2 bogomem_lget (uaecptr addr)
     addr -= bogomem_start & bogomem_mask;
     addr &= bogomem_mask;
     m = (uae_u32 *)(bogomemory + addr);
-    return SWAP_L(do_get_mem_long (m));
+    return swab_l(do_get_mem_long (m));
 }
 
 uae_u32 REGPARAM2 bogomem_wget (uaecptr addr)
@@ -387,7 +389,7 @@ uae_u32 REGPARAM2 bogomem_wget (uaecptr addr)
     addr -= bogomem_start & bogomem_mask;
     addr &= bogomem_mask;
     m = (uae_u16 *)(bogomemory + addr);
-    return SWAP_W(do_get_mem_word (m));
+    return swab_w(do_get_mem_word (m));
 }
 
 uae_u32 REGPARAM2 bogomem_bget (uaecptr addr)
@@ -409,7 +411,7 @@ void REGPARAM2 bogomem_lput (uaecptr addr, uae_u32 l)
     addr -= bogomem_start & bogomem_mask;
     addr &= bogomem_mask;
     m = (uae_u32 *)(bogomemory + addr);
-    do_put_mem_long (m, SWAP_L(l));
+    do_put_mem_long (m, swab_l(l));
 }
 
 void REGPARAM2 bogomem_wput (uaecptr addr, uae_u32 w)
@@ -421,7 +423,7 @@ void REGPARAM2 bogomem_wput (uaecptr addr, uae_u32 w)
     addr -= bogomem_start & bogomem_mask;
     addr &= bogomem_mask;
     m = (uae_u16 *)(bogomemory + addr);
-    do_put_mem_word (m, SWAP_W(w));
+    do_put_mem_word (m, swab_w(w));
 }
 
 void REGPARAM2 bogomem_bput (uaecptr addr, uae_u32 b)
@@ -1313,7 +1315,7 @@ static void allocate_memory (void)
 	allocated_bogomem = prefs_bogomem_size;
 
 	if (allocated_bogomem > 0) {
-	    bogomem_mask = allocated_bogomem - 1;
+	    bogomem_mask = 0x1fffff;	/* 1.5 MB is no power of two */
 	    bogomemory = (uae_u8 *)mapped_malloc (allocated_bogomem, "bogo");
 
 	    if (bogomemory == 0) {

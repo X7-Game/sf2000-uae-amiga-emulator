@@ -47,6 +47,7 @@ static struct {
 #include "uae.h"
 #include "sysconfig.h"
 #include "sysdeps.h"
+#include <ctype.h>
 #include "config.h"
 #include "options.h"
 #include "savestate.h"
@@ -144,11 +145,13 @@ int sf2000_dpad_mode = 1;
 // v058: Kickstart selection (0=1.3, 1=2.0, 2=3.0)
 int sf2000_kickstart = 0;  // Default: Kickstart 1.3
 // v073: Slow RAM (bogomem) - 0=off, 1=512KB, 2=1MB, 3=1.5MB
-int sf2000_slowram = 0;    // Default: 0KB
+// X7 Game: 512KB and 512KB Chip RAM, the Amiga 500 with the memory expansion
+// that most games were made for
+int sf2000_slowram = 1;    // Default: 512KB
 static const unsigned int slowram_values[] = {0, 0x80000, 0x100000, 0x180000};  // 0KB, 512KB, 1MB, 1.5MB
 extern unsigned prefs_bogomem_size;  // From memory.cpp
-// v111: Chip RAM - 0=512KB, 1=1MB, 2=2MB (default 2MB)
-int sf2000_chipram = 2;    // Default: 2MB
+// v111: Chip RAM - 0=512KB, 1=1MB, 2=2MB (default 512KB)
+int sf2000_chipram = 0;    // Default: 512KB
 static const unsigned int chipram_values[] = {0x80000, 0x100000, 0x200000};  // 512KB, 1MB, 2MB
 extern unsigned prefs_chipmem_size;  // From memory.cpp
 // v074: Settings menu items and scrolling (added Save/Load State)
@@ -357,11 +360,66 @@ static void sf2000_set_feedback(const char* msg) {
 // v058: Forward declaration for apply_settings (defined later)
 static void sf2000_apply_settings(void);
 
+// X7 Game: games that do not start with the memory of the Amiga 500 above. Of
+// a name only the title before " - " or a bracket counts, small letters and
+// digits without the word "the".
+static const struct { int chipram, slowram; const char* titles; } memory_games[] = {
+    {2, 0,
+        " 3dworldtennis backlash beneathasteelsky blockbuster "
+        "bubbleandsqueak cybernoid elviraii f1worldchampionshipedition "
+        "fastbreak fifainternationalsoccer flightofamazonqueen "
+        "halleyproject hoversprint kingofchicago kingsquestvi lesmanleyin "
+        "lifedeath lostvikings midwinterii monkeybusiness moonstone mrheli "
+        "oneonone pinkie rallychampionships rockstaratemyhamster sillyputty "
+        "skyfighter snapperazzi spacestation starbreaker steelempire "
+        "superskidmarks testdrive testmatchcricket "
+        "tomlandrystrategyfootball topgear2 towertoppler "
+        "toyotacelicagtrally trolls turbotrax ultimateride vitallight "
+        "wayoflittledragon winterchallenge "},
+    {2, 1,
+        " conan dicktracy northsouth purplesaturnday spacerogue "
+        "totalcarnage unreal "},
+    {1, 1, " crazycarsii "},
+    {1, 0, " crazycars lancaster lollypop warlock "},
+};
+
+static void sf2000_memory_for_game(void) {
+    const char* p = strrchr(RPATH, '/');
+    p = p ? p + 1 : RPATH;
+    const char* const start = p;
+    const char* end = p + strcspn(p, "([");
+    const char* cut = strstr(p, " - ");
+    if (cut && cut < end) end = cut;
+    cut = strrchr(p, '.');
+    if (cut && cut < end) end = cut;
+
+    char title[64] = " ";
+    size_t n = 1;
+    for (; p < end && n < sizeof(title) - 2; p++) {
+        if (!isalnum((unsigned char)*p)) continue;
+        if ((p == start || !isalnum((unsigned char)p[-1])) && !strncasecmp(p, "the", 3) && !isalnum((unsigned char)p[3])) {
+            p += 2;
+            continue;
+        }
+        title[n++] = tolower((unsigned char)*p);
+    }
+    if (n == 1) return;
+    title[n++] = ' ';
+    title[n] = '\0';
+
+    for (size_t i = 0; i < sizeof(memory_games) / sizeof(memory_games[0]); i++)
+        if (strstr(memory_games[i].titles, title)) {
+            sf2000_chipram = memory_games[i].chipram;
+            sf2000_slowram = memory_games[i].slowram;
+        }
+}
+
 // v067: Initialize config at startup (called from retro_load_game)
 // NOTE: Does NOT set romfile - that happens in sf2000_apply_kickstart_override()
 // which is called AFTER default_prefs() sets romfile to "kick.rom"
 void sf2000_init_config(void) {
     sf2000_config_loaded = 0;  // Reset flag
+    sf2000_memory_for_game();
     if (sf2000_load_config()) {
         // Config loaded - remember kickstart setting
         sf2000_config_loaded = 1;
@@ -373,6 +431,9 @@ void sf2000_init_config(void) {
 // v067: Apply kickstart from config (call AFTER update_prefs_retrocfg sets default)
 // This is called from libretro-core.cpp after path_join sets romfile to kick13.rom
 void sf2000_apply_kickstart_override(void) {
+    // X7 Game: default_prefs() has just put the Chip RAM to 2MB
+    prefs_chipmem_size = chipram_values[sf2000_chipram];
+    prefs_bogomem_size = slowram_values[sf2000_slowram];
     // Always apply kickstart from config if config was loaded
     if (sf2000_config_loaded) {
         update_romfile_for_kickstart();
