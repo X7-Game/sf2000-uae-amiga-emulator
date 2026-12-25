@@ -329,6 +329,18 @@ void CIA_vsync_handler ()
     uae4all_prof_end(5);
 }
 
+/* X7 Game: with PBON set a timer shows on a line of port B in place of the
+ * port's own bit: high from the start on when it toggles, else low but for one
+ * cycle. Insector Hecti looks at that in its vertical blank interrupt. */
+static uae_u8 timer_lines (uae_u8 v, unsigned int cra, unsigned int crb)
+{
+    if (cra & 2)
+	v = (v & ~0x40) | ((cra & 5) == 5 ? 0x40 : 0);
+    if (crb & 2)
+	v = (v & ~0x80) | ((crb & 5) == 5 ? 0x80 : 0);
+    return v;
+}
+
 static uae_u8 ReadCIAA (unsigned int addr)
 {
     unsigned int tmp;
@@ -346,7 +358,7 @@ static uae_u8 ReadCIAA (unsigned int addr)
     case 1:
 	/* Returning 0xFF is necessary for Tie Break - otherwise its joystick
 	   code won't work.  */
-	return 0xFF;
+	return timer_lines (0xFF, ciaacra, ciaacrb);
     case 2:
 	return ciaadra;
     case 3:
@@ -401,7 +413,7 @@ static uae_u8 ReadCIAB (unsigned int addr)
 	   code won't work.  */
 	return ciabpra | 3;
     case 1:
-	return ciabprb;
+	return timer_lines (ciabprb, ciabcra, ciabcrb);
     case 2:
 	return ciabdra;
     case 3:
