@@ -104,11 +104,13 @@ void carga(void)
 #endif
 
 
-static unsigned short mimemoriadummy[65536/2];
+/* What a program reads as code where there is no memory. It goes on behind the
+ * end of a bank until its time slice is over, so there is more than a bank. */
+static unsigned short mimemoriadummy[(65536+4096)/2];
 
 void clear_fame_mem_dummy(void)
 {
-	memset((void *)&mimemoriadummy[0],0,65536);
+	memset((void *)&mimemoriadummy[0],0,sizeof(mimemoriadummy));
 }
 
 int m68k_speed=5;
@@ -696,6 +698,8 @@ void init_memmaps(addrbank* banco)
 	m68k_set_context(&micontexto);
 }
 
+extern addrbank extendedkickmem_bank;
+
 void map_zone(unsigned addr, addrbank* banco, unsigned realstart)
 {
 	unsigned offset=(unsigned)banco->baseaddr;
@@ -704,6 +708,8 @@ void map_zone(unsigned addr, addrbank* banco, unsigned realstart)
 
 	unsigned low_addr=(addr<<16);
 	unsigned high_addr=((addr+1)<<16)-1;
+	/* the ROM: its own functions throw away what a program writes there */
+	int rom=(banco==&kickmem_bank || banco==&extendedkickmem_bank);
 	m68k_get_context(&micontexto);
 
 #ifdef DEBUG_MAPPINGS
@@ -729,12 +735,12 @@ void map_zone(unsigned addr, addrbank* banco, unsigned realstart)
 		midato_read_16[addr].data=(void *)(offset-low_addr);
 		midato_write_8[addr].low_addr=low_addr;
 		midato_write_8[addr].high_addr=high_addr;
-		midato_write_8[addr].mem_handler=NULL;
-		midato_write_8[addr].data=(void *)(offset-low_addr);
+		midato_write_8[addr].mem_handler=rom ? (void *)banco->bput : NULL;
+		midato_write_8[addr].data=rom ? NULL : (void *)(offset-low_addr);
 		midato_write_16[addr].low_addr=low_addr;
 		midato_write_16[addr].high_addr=high_addr;
-		midato_write_16[addr].mem_handler=NULL;
-		midato_write_16[addr].data=(void *)(offset-low_addr);
+		midato_write_16[addr].mem_handler=rom ? (void *)banco->wput : NULL;
+		midato_write_16[addr].data=rom ? NULL : (void *)(offset-low_addr);
 	}
 	else
 	{
