@@ -28,14 +28,16 @@ FAME_CORE_C=1
 #LIB7Z=1
 
 ifneq ($(platform), sf2000)
-LDFLAGS     = -lz -lpthread
+# No libz in the X7 Game image: savestates and disks are uncompressed,
+# and the Makefile links with $(CC) so C++ needs -lstdc++ here.
+LDFLAGS     = -lpthread -lstdc++ -lm
 endif
 SHARED      = -shared -Wl,--version-script=libretro/link.T 
 
 ifeq ($(platform), sf2000)
 MORE_CFLAGS = -O3 -Isrc/ -Isrc/include/ -Isrc/menu -Isrc/vkbd -fomit-frame-pointer -fno-threadsafe-statics -Wno-unused -Wno-format -DGCCCONSTFUNC="__attribute__((const))" -DUSE_UNDERSCORE -fno-exceptions -DUNALIGNED_PROFITABLE -DREGPARAM= -DOPTIMIZED_FLAGS -D__inline__=__inline__ -DSHM_SUPPORT_LINKS=0 -DOS_WITHOUT_MEMORY_MANAGEMENT -DVKBD_ALWAYS
 else
-MORE_CFLAGS = -g -O3 -Isrc/ -Isrc/include/ -Isrc/menu -Isrc/vkbd -fomit-frame-pointer -fno-threadsafe-statics -Wno-unused -Wno-format -DGCCCONSTFUNC="__attribute__((const))" -DUSE_UNDERSCORE -fno-exceptions -DUNALIGNED_PROFITABLE -DREGPARAM="__attribute__((regparm(3)))" -DOPTIMIZED_FLAGS -D__inline__=__inline__ -DSHM_SUPPORT_LINKS=0 -DOS_WITHOUT_MEMORY_MANAGEMENT -DVKBD_ALWAYS
+MORE_CFLAGS = -g -O3 -fPIC -Isrc/ -Isrc/include/ -Isrc/menu -Isrc/vkbd -fomit-frame-pointer -fno-threadsafe-statics -Wno-unused -Wno-format -DGCCCONSTFUNC="__attribute__((const))" -DUSE_UNDERSCORE -fno-exceptions -DREGPARAM= -DOPTIMIZED_FLAGS -D__inline__=__inline__ -DSHM_SUPPORT_LINKS=0 -DOS_WITHOUT_MEMORY_MANAGEMENT -DVKBD_ALWAYS
 endif
 
 MORE_CFLAGS+= -Ilibretro/include/ -Ilibretro/core/
@@ -62,10 +64,8 @@ MORE_CFLAGS+= -DUSE_ALL_LINES
 #MORE_CFLAGS+= -DUSE_AUTOCONFIG
 #MORE_CFLAGS+= -DUAE_CONSOLE
 
-# USE_ZFILE disabled for SF2000 (no zlib available)
-ifneq ($(platform), sf2000)
-MORE_CFLAGS+= -DUSE_ZFILE
-endif
+# No zlib in the X7 Game image
+MORE_CFLAGS+= -DNO_ZLIB
 
 #MORE_CFLAGS+= -DUAE4ALL_NO_USE_RESTRICT
 
@@ -151,7 +151,8 @@ OBJS =	\
 OBJS+=  libretro/core/libretro-core.o \
 	libretro/core/core-mapper.o \
 	libretro/core/graph.o \
-	libretro/core/vkbd.o
+	libretro/core/vkbd.o \
+	libretro/fs_posix.o
 
 ifdef LIB7Z
 CFLAGS+=-DUSE_LIB7Z

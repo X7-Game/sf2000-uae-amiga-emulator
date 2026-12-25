@@ -43,6 +43,7 @@ static inline void diag_add(const char *msg) {
 
 #else /* not SF2000 */
 
+#define xlog(...) ((void)0)
 #define DIAG(msg)
 #define DIAG_FATAL(msg)
 

@@ -631,7 +631,7 @@ void retro_get_system_info(struct retro_system_info *info)
    memset(info, 0, sizeof(*info));
    info->library_name     = "uae4all";
    info->library_version  = UAE_VERSION;
-   info->valid_extensions = "adf|adz|zip";
+   info->valid_extensions = "adf";
    info->need_fullpath    = true;
    info->block_extract    = false;
 }
@@ -640,7 +640,7 @@ void retro_get_system_av_info(struct retro_system_av_info *info)
 {
    //FIXME handle vice PAL/NTSC
    struct retro_game_geometry geom = { retrow, retroh, retrow, retroh,4.0 / 3.0 };
-   struct retro_system_timing timing = { 50.0, 44100.0 };
+   struct retro_system_timing timing = { 50.0, 48000.0 };
 
    info->geometry = geom;
    info->timing   = timing;
@@ -856,6 +856,17 @@ bool retro_load_game(const struct retro_game_info *info)
 
    DIAG("pre_main()");
    pre_main(RPATH);
+
+   {
+      extern int kickstart_failed;
+      if (kickstart_failed)
+      {
+         char msg[512];
+         snprintf(msg, sizeof(msg), "Missing or bad Kickstart ROM: %s", romfile);
+         Retro_Msg(msg);
+         return false;
+      }
+   }
 
    DIAG("retro_load_game() done");
    libretroreset = 1;

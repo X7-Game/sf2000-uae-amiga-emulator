@@ -41,6 +41,7 @@ int special_mem;
 #endif
 
 int ersatzkickfile = 0;
+int kickstart_failed = 0;
 
 uae_u32 allocated_chipmem;
 uae_u32 allocated_fastmem;
@@ -1391,10 +1392,13 @@ void restore_ram_from_savestate(void)
 
 static void reload_kickstart(void)
 {
+    kickstart_failed = 0;
     load_extendedkickstart ();
     if (!load_kickstart ()) {
-	init_ersatz_rom (kickmemory);
-	ersatzkickfile = 1;
+        kickstart_failed = 1;
+        memset(kickmemory, 0, kickmem_size);
+        kickmem_checksum = 0;
+        return;
     }
     swab_memory(kickmemory, kickmem_size);
     kickmem_checksum=get_kickmem_checksum();
