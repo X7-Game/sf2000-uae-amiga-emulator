@@ -233,8 +233,12 @@ static __inline__ void CHIPMEM_WPUT(unsigned addr,unsigned data)
 
 #else
 #ifndef SAFE_MEMORY_ACCESS
-#define CHIPMEM_WGET(PT) (*((unsigned short *)&chipmemory[(unsigned)PT]))
-#define CHIPMEM_WPUT(PT,DA) ((*((unsigned short *)&chipmemory[(unsigned)PT]))=DA)
+/* The custom chips have address lines for the chip memory only, and none for
+ * odd addresses: a pointer past the end of it wraps. */
+extern uae_u32 chipmem_mask;
+#define CHIPMEM_AT(PT) ((unsigned)(PT) & (chipmem_mask - 1))
+#define CHIPMEM_WGET(PT) (*((unsigned short *)&chipmemory[CHIPMEM_AT(PT)]))
+#define CHIPMEM_WPUT(PT,DA) ((*((unsigned short *)&chipmemory[CHIPMEM_AT(PT)]))=DA)
 #else
 #define CHIPMEM_WGET(PT) (*((unsigned short *)&chipmemory[((unsigned)PT)&0x000FFFFF]))
 #define CHIPMEM_WPUT(PT,DA) ((*((unsigned short *)&chipmemory[((unsigned)PT)&0x000FFFFF]))=DA)

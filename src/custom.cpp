@@ -980,7 +980,7 @@ static _INLINE_ void finish_final_fetch (int i)
     if (nr < toscr_nr_planes) \
     { \
 	    { \
-    		register uaecptr p = (bpl[nr].pt + bpl[nr].off)&0x000FFFFF; \
+    		register uaecptr p = bpl[nr].pt + bpl[nr].off; \
 		fetched[nr] = CHIPMEM_WGET (p); \
 	    } \
 	bpl[nr].pt += 2; \
@@ -2707,7 +2707,7 @@ static _INLINE_ void predict_copper (void)
     if (state == COP_read2) {
 	w1 = cop_state.i1;
 	if (w1 & 1) {
-	    w2 = CHIPMEM_WGET (ip&0x000FFFFF);
+	    w2 = CHIPMEM_WGET (ip);
 	    if (w2 & 1)
 		goto done;
 	    state = COP_wait;
@@ -2725,9 +2725,9 @@ static _INLINE_ void predict_copper (void)
 
     while (c_hpos + 1 < maxhpos) {
 	if (state == COP_read1) {
-	    w1 = CHIPMEM_WGET (ip&0x000FFFFF);
+	    w1 = CHIPMEM_WGET (ip);
 	    if (w1 & 1) {
-		w2 = CHIPMEM_WGET ((ip + 2)&0x000FFFFF);
+		w2 = CHIPMEM_WGET (ip + 2);
 		if (w2 & 1)
 		    break;
 		state = COP_wait;
@@ -2926,7 +2926,7 @@ static _INLINE_ void update_copper (int until_hpos)
 
 	case COP_read1_wr_in2:
 	case COP_read1:
-	    cop_state.i1 = CHIPMEM_WGET (cop_state.ip&0x000FFFFF);
+	    cop_state.i1 = CHIPMEM_WGET (cop_state.ip);
 	    cop_state.ip += 2;
 	    cop_state.state = cop_state.state == COP_read1 ? COP_read2 : COP_read2_wr_in2;
 	    break;
@@ -2936,7 +2936,7 @@ static _INLINE_ void update_copper (int until_hpos)
 	    return;
 
 	case COP_read2:
-	    cop_state.i2 = CHIPMEM_WGET (cop_state.ip&0x000FFFFF);
+	    cop_state.i2 = CHIPMEM_WGET (cop_state.ip);
 	    cop_state.ip += 2;
 	    if (cop_state.ignore_next) {
 		cop_state.ignore_next = 0;
@@ -3142,7 +3142,7 @@ static __inline__ void do_sprites_1 (int num, int cycle, int hpos)
     if (!dmaen (DMA_SPRITE))
 	return;
     if (s->state == SPR_restart || vpos == sprite_vblank_endline) {
-	register uae_u16 data = CHIPMEM_WGET (s->pt&0x000FFFFF);
+	register uae_u16 data = CHIPMEM_WGET (s->pt);
 	s->pt += (sprite_width >> 3);
 	if (cycle == 0) {
 	    SPRxPOS_1 (data, num, hpos);
@@ -3155,17 +3155,17 @@ static __inline__ void do_sprites_1 (int num, int cycle, int hpos)
 	    mousehack_handle (sprctl[0], sprpos[0]);
 
 	if (!cycle)
-	    SPRxDATA_1 (CHIPMEM_WGET (s->pt&0x000FFFFF), num);
+	    SPRxDATA_1 (CHIPMEM_WGET (s->pt), num);
 	else
-	    SPRxDATB_1 (CHIPMEM_WGET (s->pt&0x000FFFFF), num);
+	    SPRxDATB_1 (CHIPMEM_WGET (s->pt), num);
 	s->pt += 2;
 	switch (sprite_width)
 	    {
 	    case 64:
 	    {
-		uae_u32 data32 = CHIPMEM_WGET (s->pt&0x000FFFFF); s->pt+=2;
-		uae_u32 data641 = CHIPMEM_WGET (s->pt&0x000FFFFF); s->pt+=2;
-		uae_u32 data642 = CHIPMEM_WGET (s->pt&0x000FFFFF); s->pt+=2;
+		uae_u32 data32 = CHIPMEM_WGET (s->pt); s->pt+=2;
+		uae_u32 data641 = CHIPMEM_WGET (s->pt); s->pt+=2;
+		uae_u32 data642 = CHIPMEM_WGET (s->pt); s->pt+=2;
 		    if (cycle == 0) {
 			sprdata[num][3] = data642;
 			sprdata[num][2] = data641;
@@ -3179,7 +3179,7 @@ static __inline__ void do_sprites_1 (int num, int cycle, int hpos)
 	    break;
 	    case 32:
 	    {	
-		uae_u32 data32 = CHIPMEM_WGET (s->pt&0x000FFFFF); s->pt+=2;
+		uae_u32 data32 = CHIPMEM_WGET (s->pt); s->pt+=2;
 		    if (cycle == 0)
 			sprdata[num][1] = data32;
 		    else
