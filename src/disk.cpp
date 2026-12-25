@@ -1285,10 +1285,7 @@ static void disk_rest_of_line (int hpos)
 	line_drv->buffered_side != side)
 	return;
     for (h = line_hpos; h < (maxhpos << 8); h += line_speed) {
-	if (line_drv->dskready)
-	    w = getonebit (line_drv->bigmfmbuf, pos, w);
-	else
-	    w <<= 1;
+	w = getonebit (line_drv->bigmfmbuf, pos, w);
 	if (++pos >= line_drv->tracklen)
 	    pos = 0;
 	if ((h >> 8) < hpos)
@@ -1344,10 +1341,9 @@ static void disk_doupdate_read (drive * drv)
     wordsync_last = -1;
 
     while (hpos < (maxhpos << 8)) {
-	if (drv->dskready)
-	    word = getonebit (drv->bigmfmbuf, drv->mfmpos, word);
-	else
-	    word <<= 1;
+	/* X7 Game: a drive that turns can be read before it says that it is
+	 * ready. Flood waits a quarter of a second, not for the drive. */
+	word = getonebit (drv->bigmfmbuf, drv->mfmpos, word);
 	if (++drv->mfmpos >= drv->tracklen)
 	    drv->mfmpos %= drv->tracklen;
 	if (!drv->mfmpos) {
