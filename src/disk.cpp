@@ -1125,8 +1125,10 @@ uae_u8 DISK_status (void)
 		if (drv->dskready)
 		    st &= ~0x20;
 	    } else {
-		/* report drive ID */
-		if (drv->drive_id & (1L << (31 - drv->drive_id_scnt)))
+		/* report drive ID. X7 Game: the drive in the Amiga 500 has
+		 * none, its /RDY is high while the motor is off. Powerplay
+		 * waits for that. */
+		if (!dr || (drv->drive_id & (1L << (31 - drv->drive_id_scnt))))
 		    st |= 0x20;
 		else
 		    st &= ~0x20;
