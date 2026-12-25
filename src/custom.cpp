@@ -2285,6 +2285,18 @@ static __inline__ void BPL1DAT (int hpos, uae_u16 v)
 #define BPL7DAT(V) bpl7dat = V
 #define BPL8DAT(V) bpl8dat = V
 
+/* X7 Game: the chip compares the line all the time, decide_line() only where
+ * the fetches begin. A window that gets its first line further right in that
+ * very line would never open. */
+static _INLINE_ void decide_diw_lines (void)
+{
+    calcdiw ();
+    if (vpos == plffirstline)
+	diwstate = DIW_waiting_stop;
+    if (vpos == plflastline)
+	diwstate = DIW_waiting_start;
+}
+
 static _INLINE_ void DIWSTRT (int hpos, uae_u16 v)
 {
     if (diwstrt == v && ! diwhigh_written)
@@ -2292,7 +2304,7 @@ static _INLINE_ void DIWSTRT (int hpos, uae_u16 v)
     decide_line (hpos);
     diwhigh_written = 0;
     diwstrt = v;
-    calcdiw ();
+    decide_diw_lines ();
 }
 
 static _INLINE_ void DIWSTOP (int hpos, uae_u16 v)
@@ -2302,7 +2314,7 @@ static _INLINE_ void DIWSTOP (int hpos, uae_u16 v)
     decide_line (hpos);
     diwhigh_written = 0;
     diwstop = v;
-    calcdiw ();
+    decide_diw_lines ();
 }
 
 /* v143: DIWHIGH was empty macro - now a real function!
@@ -2315,7 +2327,7 @@ static _INLINE_ void DIWHIGH (int hpos, uae_u16 v)
     decide_line (hpos);
     diwhigh_written = 1;
     diwhigh = v;
-    calcdiw ();
+    decide_diw_lines ();
 }
 
 static _INLINE_ void DDFSTRT (int hpos, uae_u16 v)
