@@ -18,8 +18,10 @@ extern long int version;
 
 extern int produce_sound;
 extern int changed_produce_sound;
-extern char prefs_df[NUM_DRIVES][128];
-extern char changed_df[NUM_DRIVES][128];
+/* X7 Game: 128 here and there was too short for many a file name */
+#define DISK_PATH_LEN 512
+extern char prefs_df[NUM_DRIVES][DISK_PATH_LEN];
+extern char changed_df[NUM_DRIVES][DISK_PATH_LEN];
 extern int real_changed_df[NUM_DRIVES];
 extern char extfile[64];
 extern char romfile[64];

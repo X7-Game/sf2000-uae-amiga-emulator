@@ -59,8 +59,8 @@ static inline void globfree(glob_t *pglob) { }
 
 #define maxhpos MAXHPOS
 
-char prefs_df[NUM_DRIVES][128];
-char changed_df[NUM_DRIVES][128];
+char prefs_df[NUM_DRIVES][DISK_PATH_LEN];
+char changed_df[NUM_DRIVES][DISK_PATH_LEN];
 char extfile[64];
 char romfile[64];
 #ifdef DREAMCAST
@@ -104,7 +104,7 @@ static uae_u8 selected = 15, disabled=0;
 
 /* v055: Disk shuffler system - stores ALL detected disks (up to 10) for rotation */
 #define MAX_MULTIDISK X7ZIP_MAX_DISKS
-char multidisk_paths[MAX_MULTIDISK][256];  // All detected disk paths
+char multidisk_paths[MAX_MULTIDISK][DISK_PATH_LEN];  // All detected disk paths
 int multidisk_count = 0;                    // Total number of disks found
 int multidisk_offset = 0;                   // Current rotation offset (which disk is in df0)
 
@@ -150,7 +150,7 @@ typedef struct {
     int ddhd; /* 1=DD 2=HD */
     int drive_id_scnt; /* drive id shift counter */
     unsigned long drive_id; /* drive id to be reported */
-    char newname[256]; /* storage space for new filename during eject delay */
+    char newname[DISK_PATH_LEN]; /* storage space for new filename during eject delay */
     struct x7ipf *ipf;
     uint32_t ipf_nweak, ipf_nspeed, ipf_rng;
     struct x7ipf_area ipf_weak[X7IPF_MAX_AREAS];
@@ -262,6 +262,13 @@ static int disk_name_is_ipf (const char *name)
 	   (name[l - 1] == 'f' || name[l - 1] == 'F');
 }
 
+/* The name may be the one that is there already */
+static void set_disk_name (char *to, const char *name)
+{
+    if (to != name)
+	snprintf (to, DISK_PATH_LEN, "%s", name);
+}
+
 static int drive_insert (drive * drv, int dnum, const char *fname)
 {
     unsigned char buffer[2 + 2 + 4 + 4];
@@ -293,10 +300,8 @@ static int drive_insert (drive * drv, int dnum, const char *fname)
 	drv->filetype = ADF_NORMAL;
 	drv->num_secs = 11;
 	drv->num_tracks = X7IPF_MAX_TRACKS;
-	memmove ((char *)&prefs_df[drv-floppy], fname, 127);
-	prefs_df[drv-floppy][127] = 0;
-	memmove ((char *)&changed_df[drv-floppy], fname, 127);
-	changed_df[drv-floppy][127] = 0;
+	set_disk_name (prefs_df[drv-floppy], fname);
+	set_disk_name (changed_df[drv-floppy], fname);
 	drive_settype_id(drv);
 	drv->buffered_side = 2;
 	drive_fill_bigbuf (drv);
@@ -307,10 +312,8 @@ static int drive_insert (drive * drv, int dnum, const char *fname)
 	drv->ipf = 0;
     }
     drv->ipf_nweak = drv->ipf_nspeed = 0;
-    memmove ((char *)&prefs_df[drv-floppy], fname, 127);
-    prefs_df[drv-floppy][127] = 0;
-    memmove ((char *)&changed_df[drv-floppy], fname, 127);
-    changed_df[drv-floppy][127] = 0;
+    set_disk_name (prefs_df[drv-floppy], fname);
+    set_disk_name (changed_df[drv-floppy], fname);
 
     uae4all_fread (buffer, sizeof (char), 8, drv->diskfile);
     if (strncmp ((char *) buffer, "UAE-1ADF", 8) == 0) {
@@ -1789,8 +1792,8 @@ uae_u8 *restore_disk(int num,uae_u8 *src)
     	drv->dskready = dskready;
     	drv->drive_id_scnt = drive_id_scnt;
     	drv->mfmpos = mfmpos;
-    	strncpy(changed_df[num],(char *)src,127);
-    	changed_df[num][127] = 0;
+    	strncpy(changed_df[num],(char *)src,DISK_PATH_LEN-1);
+    	changed_df[num][DISK_PATH_LEN-1] = 0;
 	/* X7 Game: the shuffler goes on from the disk in DF0 */
 	if (!num)
 	    for (int i = 0; i < multidisk_count; i++)
@@ -1844,7 +1847,7 @@ uae_u8 *save_disk(int num,int *len)
     drive *drv;
 
     /* v088: Use arena allocator if available */
-    dstbak = dst = (uae_u8 *)(savestate_use_arena ? savestate_arena_alloc(2+1+1+1+1+4+4+256) : malloc(2+1+1+1+1+4+4+256));
+    dstbak = dst = (uae_u8 *)(savestate_use_arena ? savestate_arena_alloc(2+1+1+1+1+4+4+DISK_PATH_LEN) : malloc(2+1+1+1+1+4+4+DISK_PATH_LEN));
     if (num<NUM_DRIVES)
     {
     	drv = &floppy[num];
@@ -2028,7 +2031,7 @@ static int parse_multidisk_name(const char* fname, char* base_out, char* ext_out
     if (dot_pos < 2) return -1;  /* need at least "x1.ext" */
 
     /* Copy extension */
-    strcpy(ext_out, fname + dot_pos);
+    snprintf(ext_out, 32, "%s", fname + dot_pos);
 
     /* Find the number before the dot */
     int num_end = dot_pos;
@@ -2068,8 +2071,8 @@ static int file_exists(const char* path)
  */
 void disk_insert_multidisk(const char* name)
 {
-    char base[256], ext[32];
-    char path_prefix[256];
+    char base[DISK_PATH_LEN], ext[32];
+    char path_prefix[DISK_PATH_LEN];
 
     int disk_num = parse_multidisk_name(name, base, ext);
     if (disk_num < 0) {
@@ -2091,7 +2094,7 @@ void disk_insert_multidisk(const char* name)
         strncpy(path_prefix, name, last_sep + 1);
         path_prefix[last_sep + 1] = '\0';
         /* Adjust base to be just filename part */
-        char temp_base[256];
+        char temp_base[DISK_PATH_LEN];
         parse_multidisk_name(name + last_sep + 1, temp_base, ext);
         snprintf(base, sizeof(base), "%s%s", path_prefix, temp_base);
     }
@@ -2099,11 +2102,11 @@ void disk_insert_multidisk(const char* name)
     write_log("Multidisk: base='%s' ext='%s' detected_num=%d\n", base, ext, disk_num);
 
     /* Find all numbered disks from 0-9 */
-    char found_disks[10][256];
+    char found_disks[10][DISK_PATH_LEN];
     int disk_exists[10] = {0};
 
     for (int i = 0; i <= 9; i++) {
-        char try_path[256];
+        char try_path[DISK_PATH_LEN];
         snprintf(try_path, sizeof(try_path), "%s%d%s", base, i, ext);
         if (file_exists(try_path)) {
             strcpy(found_disks[i], try_path);
@@ -2119,16 +2122,16 @@ void disk_insert_multidisk(const char* name)
     /* First add disks 1-9 in order */
     for (int i = 1; i <= 9 && multidisk_count < MAX_MULTIDISK; i++) {
         if (disk_exists[i]) {
-            strncpy(multidisk_paths[multidisk_count], found_disks[i], 255);
-            multidisk_paths[multidisk_count][255] = '\0';
+            strncpy(multidisk_paths[multidisk_count], found_disks[i], DISK_PATH_LEN - 1);
+            multidisk_paths[multidisk_count][DISK_PATH_LEN - 1] = '\0';
             multidisk_count++;
         }
     }
 
     /* Then add disk 0 (autosave) at the end if exists */
     if (disk_exists[0] && multidisk_count < MAX_MULTIDISK) {
-        strncpy(multidisk_paths[multidisk_count], found_disks[0], 255);
-        multidisk_paths[multidisk_count][255] = '\0';
+        strncpy(multidisk_paths[multidisk_count], found_disks[0], DISK_PATH_LEN - 1);
+        multidisk_paths[multidisk_count][DISK_PATH_LEN - 1] = '\0';
         write_log("Multidisk: disk 0 placed at position %d (autosave)\n", multidisk_count);
         multidisk_count++;
     }
@@ -2156,8 +2159,8 @@ void disk_insert_multidisk(const char* name)
         /* Single disk = disable df1, df2, df3 */
         disabled = 0x0E;  /* bits 1,2,3 = drives df1,df2,df3 disabled */
         multidisk_count = 1;
-        strncpy(multidisk_paths[0], name, 255);
-        multidisk_paths[0][255] = '\0';
+        strncpy(multidisk_paths[0], name, DISK_PATH_LEN - 1);
+        multidisk_paths[0][DISK_PATH_LEN - 1] = '\0';
         write_log("Multidisk: single disk, disabled mask = 0x%02X\n", disabled);
     }
 }
@@ -2174,8 +2177,8 @@ static void disk_sync_from_prefs(void)
     /* First sync existing 4 drives from prefs_df */
     for (int i = 0; i < NUM_DRIVES; i++) {
         if (prefs_df[i][0] != '\0') {
-            strncpy(multidisk_paths[multidisk_count], prefs_df[i], 255);
-            multidisk_paths[multidisk_count][255] = '\0';
+            strncpy(multidisk_paths[multidisk_count], prefs_df[i], DISK_PATH_LEN - 1);
+            multidisk_paths[multidisk_count][DISK_PATH_LEN - 1] = '\0';
             multidisk_count++;
             write_log("disk_sync: DF%d = %s\n", i, prefs_df[i]);
         }
@@ -2195,7 +2198,7 @@ static void disk_sync_from_prefs(void)
             }
         }
 
-        char path_prefix[256] = "";
+        char path_prefix[DISK_PATH_LEN] = "";
         const char* filename = full_path;
         if (last_sep >= 0) {
             strncpy(path_prefix, full_path, last_sep + 1);
@@ -2204,23 +2207,23 @@ static void disk_sync_from_prefs(void)
         }
 
         /* Parse filename for disk pattern */
-        char base[256], ext[32];
+        char base[DISK_PATH_LEN], ext[32];
         int disk_num = parse_multidisk_name(filename, base, ext);
 
         if (disk_num >= 0) {
             write_log("disk_sync: detected pattern base='%s' ext='%s' from disk %d\n", base, disk_num, ext);
 
             /* Build full base path including directory */
-            char full_base[256];
+            char full_base[DISK_PATH_LEN];
             snprintf(full_base, sizeof(full_base), "%s%s", path_prefix, base);
 
             /* Look for additional disks numbered 5-9 */
             for (int i = 5; i <= 9 && multidisk_count < MAX_MULTIDISK; i++) {
-                char try_path[256];
+                char try_path[DISK_PATH_LEN];
                 snprintf(try_path, sizeof(try_path), "%s%d%s", full_base, i, ext);
                 if (file_exists(try_path)) {
-                    strncpy(multidisk_paths[multidisk_count], try_path, 255);
-                    multidisk_paths[multidisk_count][255] = '\0';
+                    strncpy(multidisk_paths[multidisk_count], try_path, DISK_PATH_LEN - 1);
+                    multidisk_paths[multidisk_count][DISK_PATH_LEN - 1] = '\0';
                     write_log("disk_sync: found additional disk %d: %s\n", i, try_path);
                     multidisk_count++;
                 }

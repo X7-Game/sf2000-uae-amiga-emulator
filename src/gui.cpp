@@ -78,10 +78,10 @@ extern int uae4all_keystate[];
 
 int emulated_mouse_speed=4;
 int emulating=0;
-char uae4all_image_file[128] = { 0, };
-char uae4all_image_file2[128] = { 0, };
-char uae4all_image_file3[128] = { 0, };  // v025: DF2 support
-char uae4all_image_file4[128] = { 0, };  // v025: DF3 support
+char uae4all_image_file[DISK_PATH_LEN] = { 0, };
+char uae4all_image_file2[DISK_PATH_LEN] = { 0, };
+char uae4all_image_file3[DISK_PATH_LEN] = { 0, };  // v025: DF2 support
+char uae4all_image_file4[DISK_PATH_LEN] = { 0, };  // v025: DF3 support
 
 int drawfinished=0;
 

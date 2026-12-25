@@ -200,18 +200,8 @@ static void sf_close(void) {
 
 int savestate_state;
 
-static char savestate_filename_default[]={
-	'/', 't', 'm', 'p', '/', 'n', 'u', 'l', 'l', '.', 'a', 's', 'f', '\0', 
-	'\0', '\0', '\0', '\0', '\0', '\0', '\0', '\0', '\0', '\0', 
-	'\0', '\0', '\0', '\0', '\0', '\0', '\0', '\0', '\0', '\0', 
-	'\0', '\0', '\0', '\0', '\0', '\0', '\0', '\0', '\0', '\0', 
-	'\0', '\0', '\0', '\0', '\0', '\0', '\0', '\0', '\0', '\0', 
-	'\0', '\0', '\0', '\0', '\0', '\0', '\0', '\0', '\0', '\0', 
-	'\0', '\0', '\0', '\0', '\0', '\0', '\0', '\0', '\0', '\0', 
-	'\0', '\0', '\0', '\0', '\0', '\0', '\0', '\0', '\0', '\0', 
-	'\0', '\0', '\0', '\0', '\0', '\0', '\0', '\0', '\0', '\0', 
-	'\0', '\0', '\0', '\0', '\0', '\0', '\0', '\0', '\0', '\0', 
-};
+/* X7 Game: gui.cpp puts the name of the disk here, with up to four endings */
+static char savestate_filename_default[DISK_PATH_LEN + 32] = "/tmp/null.asf";
 char *savestate_filename=(char *)&savestate_filename_default[0];
 /* v074: savestate_file no longer used - using sf_fd with firmware fs_* functions */
 /* FILE *savestate_file=NULL; */

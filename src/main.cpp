@@ -99,10 +99,10 @@ void discard_prefs ()
 {
 }
 
-extern char uae4all_image_file[128];
-extern char uae4all_image_file2[128];  // v025
-extern char uae4all_image_file3[128];  // v025
-extern char uae4all_image_file4[128];  // v025
+extern char uae4all_image_file[DISK_PATH_LEN];
+extern char uae4all_image_file2[DISK_PATH_LEN];  // v025
+extern char uae4all_image_file3[DISK_PATH_LEN];  // v025
+extern char uae4all_image_file4[DISK_PATH_LEN];  // v025
 void default_prefs ()
 {
 #ifdef NO_SOUND
@@ -265,8 +265,8 @@ typedef struct _cmdline_opt
 extern int  mainMenu_throttle, mainMenu_frameskip, mainMenu_sound, mainMenu_case, mainMenu_autosave, mainMenu_vpos;
 extern unsigned int sound_rate;
 
-extern char uae4all_image_file[128];
-extern char uae4all_image_file2[128];
+extern char uae4all_image_file[DISK_PATH_LEN];
+extern char uae4all_image_file2[DISK_PATH_LEN];
 
 static cmdline_opt cmdl_opts[] =
 {

@@ -44,7 +44,7 @@ static int parse_disk_number(const char* fname, char* base_out, char* ext_out)
     if (dot_pos < 2) return -1;
 
     /* Copy extension */
-    strcpy(ext_out, fname + dot_pos);
+    snprintf(ext_out, 32, "%s", fname + dot_pos);
 
     /* Find the number before the dot */
     int num_end = dot_pos;
@@ -121,7 +121,7 @@ int pre_main(const char *argv)
    if(Only1Arg)
 
    {  
-	char tmpstr[512];
+	char tmpstr[600];
 
 	Add_Option("uae4all");
 
