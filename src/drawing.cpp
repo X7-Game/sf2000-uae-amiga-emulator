@@ -315,54 +315,14 @@ static __inline__ void count_frame (void)
     }
     else
     {
-	static int nb_frame_skipped=0;
+	/* X7 Game: the lower the sound runs, the more pictures are left out
+	 * before the next one (see sound_status()) */
+	extern int x7_skip;
 
-	Uint32 ahora=SDL_GetTicks(); // current time
-	//proximo_frameskip+=FRAME_DURATION; // expected time of next frame
-
-#ifdef NO_THREADS
-	if (!produce_sound)
-		proximo_frameskip--;
+	if (fsframecnt < x7_skip)
+	    fsframecnt++;
 	else
-		proximo_frameskip+=(tabla_ajuste[uae4all_numframes%9]);
-#endif
-
-	// check feedback from vsync callback if we need to do frameskip
-	// or check if audio is getting underrun (but it should be better to test it before semaphore consuming !).
-	extern unsigned int wrcnt,cnt;
-	extern int need_frameskip;
-	if  ((need_frameskip > 0) || ((wrcnt - cnt) < 1))
-	//if  (need_frameskip)
-	{
-        // So we do frameskip
-		nb_frame_skipped++;
-		
-		//printf(" frameskip %i\n", need_frameskip);
-		if (need_frameskip > 0)
-			need_frameskip -- ; // we reset the state
-		proximo_frameskip = proximo_frameskip - 20; // we remove the missed frame from the timing
-		if (nb_frame_skipped>5)
-		{
-			//proximo_frameskip=ahora+2;
-			fsframecnt=0;
-			old_nb_frame_skipped=nb_frame_skipped-1;
-			nb_frame_skipped=0;
-		}
-		else
-		{
-			fsframecnt=1;
-			proximo_frameskip+=FRAME_DURATION;  // We generate a fake Vsync by increasing frame timing
-		}
-
-
-	}
-	else
-	{
-		fsframecnt=0;
-		old_nb_frame_skipped2=old_nb_frame_skipped;
-		old_nb_frame_skipped=nb_frame_skipped;
-		nb_frame_skipped=0;
-	}
+	    fsframecnt = 0;
     }
 }
 

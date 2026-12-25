@@ -126,7 +126,7 @@ static int sf2000_frame_counter = 0;
 static int sf2000_auto_fix_done = 0;
 static int sf2000_auto_fix_state = 0;  // 0=waiting, 1=menu opened, 2=cpu changed, 3=done
 #define SF2000_AUTO_FIX_FRAMES 24  // v120: 0.4 sec (was 3 sec)
-int sf2000_frameskip = 2;
+int sf2000_frameskip = -1;  // X7 Game: -1 = only when the sound runs low
 int sf2000_sound_mode = 1;
 int sf2000_cpu_timing = 2;
 // v034: FrogJoy system - 0=Port1 Joy (P1), 1=Port0 Joy (P2), 2=Port0 Mouse
@@ -823,7 +823,8 @@ void sf2000_menu_overlay(char *pixels) {
                 }
                 break;
             case 4:
-                snprintf(buf, sizeof(buf), "%s5.Frameskip: %d", sel, sf2000_frameskip);
+                if (sf2000_frameskip < 0) snprintf(buf, sizeof(buf), "%s5.Frameskip: Auto", sel);
+                else snprintf(buf, sizeof(buf), "%s5.Frameskip: %d", sel, sf2000_frameskip);
                 break;
             case 5:
                 snprintf(buf, sizeof(buf), "%s6.Sound: %s", sel, sound_str);
@@ -1126,7 +1127,7 @@ static void sf2000_handle_menu_input(void) {
                         if (sf2000_mouse_speed > 0) sf2000_mouse_speed--;
                     }
                     break;
-                case 4: if (sf2000_frameskip > 0) sf2000_frameskip--; break;
+                case 4: if (sf2000_frameskip > -1) sf2000_frameskip--; break;
                 case 5: if (sf2000_sound_mode > 0) sf2000_sound_mode--; break;
                 case 6: if (sf2000_cpu_timing > 1) sf2000_cpu_timing--; break;
                 case 7: sf2000_pos_correction = !sf2000_pos_correction; break;  // v102: PosCorrect toggle

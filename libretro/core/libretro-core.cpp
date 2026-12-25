@@ -649,6 +649,21 @@ void retro_get_system_av_info(struct retro_system_av_info *info)
    info->timing   = timing;
 }
 
+/* X7 Game: the frontend says before each frame how full its sound buffer is
+ * (libretro.h here is older than that) */
+#ifndef RETRO_ENVIRONMENT_SET_AUDIO_BUFFER_STATUS_CALLBACK
+#define RETRO_ENVIRONMENT_SET_AUDIO_BUFFER_STATUS_CALLBACK 62
+typedef void (*retro_audio_buffer_status_callback_t)(bool active, unsigned occupancy, bool underrun_likely);
+struct retro_audio_buffer_status_callback { retro_audio_buffer_status_callback_t callback; };
+#endif
+int x7_skip = 0;  /* pictures to leave out before the next one */
+
+static void sound_status(bool active, unsigned occupancy, bool underrun_likely)
+{
+   (void)underrun_likely;
+   x7_skip = !active ? 0 : occupancy < 20 ? 3 : occupancy < 35 ? 2 : occupancy < 50;
+}
+
 void retro_set_audio_sample(retro_audio_sample_t cb)
 {
    audio_cb = cb;
@@ -850,6 +865,11 @@ bool retro_load_game(const struct retro_game_info *info)
    full_path = info->path;
 
    strcpy(RPATH,full_path);
+
+   {
+      struct retro_audio_buffer_status_callback status = { sound_status };
+      environ_cb(RETRO_ENVIRONMENT_SET_AUDIO_BUFFER_STATUS_CALLBACK, &status);
+   }
 
    /* v046: Save states now use libretro serialize API */
 
