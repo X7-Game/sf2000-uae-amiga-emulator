@@ -35,6 +35,8 @@
 #include "execlib.h"
 #include "savestate.h"
 #include "x7disks.h"
+
+extern int sf2000_gap; /* core-mapper.cpp */
 #ifdef __LIBRETRO__
 #include <string>
 #include <sstream>
@@ -555,6 +557,15 @@ static void drive_fill_bigbuf (drive * drv)
 	    out.tracklen) {
 	    uint32_t r;
 
+	    /* X7 Game: an .ipf counts these tracks in whole words, so the
+	     * sectors behind the gap are in step with those before it, and
+	     * the loader of two games finds two sync marks there where a
+	     * real disk shows it only one. */
+	    if (sf2000_gap && !(out.tracklen & 15) &&
+		out.tracklen < X7IPF_MAX_CELLS - 16) {
+		out.cells[out.tracklen >> 4] = 0xaaaa;
+		out.tracklen += 3;
+	    }
 	    drv->tracklen = out.tracklen;
 	    drv->trackspeed = floppy_speed * drv->tracklen /
 		(2 * 8 * FLOPPY_WRITE_LEN);
