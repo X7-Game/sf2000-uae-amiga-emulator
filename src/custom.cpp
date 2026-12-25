@@ -2149,7 +2149,15 @@ static __inline__ void INTENA (uae_u16 v)
 #if !defined(USE_FAME_CORE) && !defined(DEBUG_M68K)
     if (v & 0x8000)
 #endif
+    {
+#ifdef FAME_INTERRUPTS_PATCH
+	/* an interrupt that waits for the next time slice is asked for again
+	 * below, unless the program has just switched it off */
+	if (!(v & 0x8000))
+	    uae4all_go_interrupt = 0;
+#endif
 	SET_INTERRUPT();
+    }
 
 }
 
