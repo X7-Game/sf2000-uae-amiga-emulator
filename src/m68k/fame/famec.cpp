@@ -6325,7 +6325,8 @@ famec_Exec_End:
         /* the traced instruction took its time too */
         io_cycle_counter+= cycles_needed;
         cycles_needed=0;
-        FAME_CONTEXT.execinfo &= ~M68K_EMULATE_TRACE;
+        /* a STOP that is traced does not stop the CPU */
+        FAME_CONTEXT.execinfo &= ~(M68K_EMULATE_TRACE | M68K_HALTED);
         FAME_CONTEXT.execinfo |= M68K_DO_TRACE;
         execute_exception(M68K_TRACE_EX);
         flag_T=0;
