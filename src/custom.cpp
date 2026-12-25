@@ -3799,7 +3799,7 @@ static __inline__ uae_u32 REGPARAM2 custom_wget_1 (uaecptr addr)
 
      case 0x012: v = POT0DAT (); break;
      case 0x016: v = POTGOR (); break;
-     case 0x018: v = 0; break;
+     case 0x018: v = 0x3800; break; /* X7 Game: nothing to send, line idle */
      case 0x01A: v = DSKBYTR (exact_hpos ()); break;
      case 0x01C: v = INTENAR (); break;
      case 0x01E: v = INTREQR (); break;
@@ -3815,10 +3815,12 @@ static __inline__ uae_u32 REGPARAM2 custom_wget_1 (uaecptr addr)
 	break;
 
      default:
+       /* X7 Game: the register gets what was last on the bus, the CPU reads
+	* ones: Barbarian turns its DMA on with "or.w #$8020,$dff096". */
        v = last_custom_value;
        custom_wput (addr, v);
        last_custom_value = 0xffff;
-       return v;
+       return 0xffff;
     }
     last_custom_value = v;
 #ifdef DEBUG_CUSTOM
