@@ -3869,7 +3869,7 @@ void REGPARAM2 custom_wput_1 (int hpos, uaecptr addr, uae_u32 value)
     switch (addr) {
      case 0x020: DSKPTH (value); break;
      case 0x022: DSKPTL (value); break;
-     case 0x024: DSKLEN (value, hpos); break;
+     case 0x024: DSKLEN (value, exact_hpos ()); break;
      case 0x026: DSKDAT (value); break;
 
      case 0x02A: VPOSW (value); break;

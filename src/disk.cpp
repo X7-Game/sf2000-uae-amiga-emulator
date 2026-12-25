@@ -232,6 +232,7 @@ static void update_drive_gui (int num)
 }
 
 static void drive_fill_bigbuf (drive * drv);
+static uae_u32 word;	/* the last 32 bits read */
 
 FILE *DISK_validate_filename (const char *fname, int leave_open, int *wrprot)
 {
@@ -530,6 +531,10 @@ static void drive_fill_bigbuf (drive * drv)
     }
     if (drv->buffered_cyl == drv->cyl && drv->buffered_side == side)
 	return;
+    /* X7 Game: a head gives no signal for a while after another track has come
+     * under it. The last bits of the one and the first bits of the other must
+     * not make a sync word: Strider does not read such a track again. */
+    word = 0;
 
     if (drv->ipf) {
 	struct x7ipf_track_out out;
@@ -676,6 +681,8 @@ static void drive_fill_bigbuf (drive * drv)
     drv->buffered_side = side;
     drv->buffered_cyl = drv->cyl;
     drv->trackspeed = floppy_speed * drv->tracklen / (2 * 8 * FLOPPY_WRITE_LEN);
+    if (drv->trackspeed < floppy_speed / 3)
+	drv->trackspeed = floppy_speed / 3; /* a very short track */
 }
 
 /* Update ADF_EXT2 track header */
@@ -1199,7 +1206,6 @@ void DISK_handler (void)
 }
 
 static int dma_enable, bitoffset;
-static uae_u32 word;
 
 /* Always carried through to the next line.  */
 static int disk_hpos;
@@ -1260,6 +1266,46 @@ static uae_u32 getonebit (uae_u16 * mfmbuf, int mfmpos, uae_u32 word)
 /* where in their tables the line before ended */
 static int dskbytr_last = 0, wordsync_last = -1;
 
+/* where the bits of this line began: for a read that starts in the line */
+static drive *line_drv;
+static int line_pos, line_hpos, line_speed;
+static uae_u32 line_word;
+
+/* X7 Game: the bits of a line are taken all at once when the line begins. A
+ * program that starts the next read in this line must still find a sync mark
+ * in the rest of it: some formats have only 4 words between two sectors. */
+static void disk_rest_of_line (int hpos)
+{
+    int pos = line_pos, h, j = 0;
+    uae_u32 w = line_word;
+
+    if (!line_drv || line_drv->motoroff ||
+	(selected & (1 << (line_drv - floppy))) ||
+	line_drv->buffered_cyl != line_drv->cyl ||
+	line_drv->buffered_side != side)
+	return;
+    for (h = line_hpos; h < (maxhpos << 8); h += line_speed) {
+	if (line_drv->dskready)
+	    w = getonebit (line_drv->bigmfmbuf, pos, w);
+	else
+	    w <<= 1;
+	if (++pos >= line_drv->tracklen)
+	    pos = 0;
+	if ((h >> 8) < hpos)
+	    continue;
+	if (bitoffset == 31 && dma_enable && j < MAX_DISK_WORDS_PER_LINE - 1)
+	    dma_tab[j++] = w >> 16;
+	if ((adkcon & 0x400) && ((w >> 8) & 0xffff) == dsksync) {
+	    if (bitoffset != 23 || !dma_enable)
+		bitoffset = 7;
+	    dma_enable = 1;
+	}
+	if (++bitoffset == 32)
+	    bitoffset = 16;
+    }
+    dma_tab[j] = 0xffffffff;
+}
+
 /* emulate disk read dma for full horizontal line */
 static void disk_doupdate_read (drive * drv)
 {
@@ -1287,6 +1333,11 @@ static void disk_doupdate_read (drive * drv)
 	}
     }
     dskbytr_tab[0] = dskbytr_tab[dskbytr_last];
+    line_drv = drv;
+    line_pos = drv->mfmpos;
+    line_hpos = hpos;
+    line_speed = trackspeed;
+    line_word = word;
 
     if (wordsync_last >= 0 && maxhpos - wordsync_cycle[wordsync_last] < WORDSYNC_CYCLES)
 	wordsync_cycle[l++] = wordsync_cycle[wordsync_last] - maxhpos;	/* began in the line before */
@@ -1385,7 +1436,7 @@ static void dodmafetch (void)
     dma_tab[0] = 0xffffffff;
 }
 
-static void DISK_start (void)
+static void DISK_start (int hpos)
 {
     int dr;
 
@@ -1404,14 +1455,17 @@ static void DISK_start (void)
 	    }
 	    /* Ugh.  A nasty hack.  Assume ADF_EXT1 tracks are always read
 	       from the start.  */
-	    if (ti->type == TRACK_RAW1)
+	    if (ti->type == TRACK_RAW1) {
 		drv->mfmpos = 0;
+		line_drv = 0;
+	    }
 	}
     }
     dma_enable = (adkcon & 0x400) ? 0 : 1;
-    word = 0;
     bitoffset = 0;
     dma_tab[0] = 0xffffffff;
+    if (dskdmaen == 2)
+	disk_rest_of_line (hpos);
 }
 
 static int linecounter;
@@ -1553,7 +1607,7 @@ void DSKLEN (uae_u16 v, int hpos)
 	    write_log ("warning: Disk write DMA aborted, %d words left\n", dsklength);
 	dskdmaen = 0;
     }
-    dsklength = v & 0x3ffe;
+    dsklength = v & 0x3fff;
     if (dskdmaen <= 1)
 	return;
     disk_lights = 50;
@@ -1580,7 +1634,7 @@ void DSKLEN (uae_u16 v, int hpos)
 #endif
     /* Megalomania does not work if DSKLEN write is delayed to next horizontal line,
        also it seems some copy protections require this fix */
-    DISK_start ();
+    DISK_start (hpos);
 
     /* Try to make floppy access from Kickstart faster.  */
     if (dskdmaen != 2)
@@ -1757,6 +1811,7 @@ void DISK_reset (void)
 	if (i >= NUM_DRIVES || disk_empty (i))
 	    disabled |= 1 << i;
     dma_tab[0] = 0xffffffff;
+    line_drv = 0;
     dskbytr_cycle[0] = 0;
     dskbytr_cycle[1] = 255;
     wordsync_cycle[0] = 255;
@@ -1809,6 +1864,16 @@ void DISK_restore_finish (uae_u8 data)
     dskbytr_cycle[1] = 255;
     wordsync_last = -1;
     wordsync_cycle[0] = 255;
+    line_drv = 0;
+
+    /* The track comes in now and leaves the bits read last alone: the state may
+     * be from the middle of a read. */
+    for (dr = 0; dr < NUM_DRIVES; dr++)
+	if (!(selected & (1 << dr)) && !floppy[dr].motoroff) {
+	    uae_u32 last = word;
+	    drive_fill_bigbuf (floppy + dr);
+	    word = last;
+	}
 }
 
 void DISK_save_custom (uae_u32 *pdskpt, uae_u16 *pdsklength, uae_u16 *pdsksync, uae_u16 *pdskdatr, uae_u16 *pdskbytr)
