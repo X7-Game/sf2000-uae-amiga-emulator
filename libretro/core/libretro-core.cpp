@@ -627,14 +627,16 @@ void retro_set_controller_port_device( unsigned port, unsigned device )
   }
 }
 
+extern void x7_game_cleanup(void);	/* cmdline.cpp */
+
 void retro_get_system_info(struct retro_system_info *info)
 {
    memset(info, 0, sizeof(*info));
    info->library_name     = "uae4all";
    info->library_version  = UAE_VERSION;
-   info->valid_extensions = "adf|ipf";
+   info->valid_extensions = "adf|ipf|zip";
    info->need_fullpath    = true;
-   info->block_extract    = false;
+   info->block_extract    = true;
 }
 
 void retro_get_system_av_info(struct retro_system_av_info *info)
@@ -865,6 +867,7 @@ bool retro_load_game(const struct retro_game_info *info)
          char msg[512];
          snprintf(msg, sizeof(msg), "Missing or bad Kickstart ROM: %s", romfile);
          Retro_Msg(msg);
+         x7_game_cleanup();
          return false;
       }
    }
@@ -911,6 +914,7 @@ void retro_unload_game(void)
 #endif
    pauseg=0;
    leave_program ();
+   x7_game_cleanup();
 }
 
 unsigned retro_get_region(void)

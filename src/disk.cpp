@@ -103,7 +103,7 @@ static int side, direction, writing;
 static uae_u8 selected = 15, disabled=0;
 
 /* v055: Disk shuffler system - stores ALL detected disks (up to 10) for rotation */
-#define MAX_MULTIDISK 10
+#define MAX_MULTIDISK X7ZIP_MAX_DISKS
 char multidisk_paths[MAX_MULTIDISK][256];  // All detected disk paths
 int multidisk_count = 0;                    // Total number of disks found
 int multidisk_offset = 0;                   // Current rotation offset (which disk is in df0)
@@ -1788,6 +1788,11 @@ uae_u8 *restore_disk(int num,uae_u8 *src)
     	drv->mfmpos = mfmpos;
     	strncpy(changed_df[num],(char *)src,127);
     	changed_df[num][127] = 0;
+	/* X7 Game: the shuffler goes on from the disk in DF0 */
+	if (!num)
+	    for (int i = 0; i < multidisk_count; i++)
+		if (!strcmp (multidisk_paths[i], changed_df[0]))
+		    multidisk_offset = i;
 	{
 		FILE *f=fopen(changed_df[num],"rb");
 		extern char uae4all_image_file[];
@@ -1810,6 +1815,10 @@ uae_u8 *restore_disk(int num,uae_u8 *src)
 					strcpy(uae4all_image_file2,changed_df[1]);
 					real_changed_df[num] = 1;
 				}
+				/* X7 Game: DF2 and DF3 as well; DISK_check_change()
+				 * leaves a disk alone that is in already */
+				if (num > 1)
+					real_changed_df[num] = 1;
 			}
 		}
 	}
@@ -1914,7 +1923,10 @@ void changedisk(bool plus)
     std::string constdisk="(Disk ";
     std::string constdiskof=" of ";
     std::size_t finiziodisk = fname.find(constdisk);
-    if (finiziodisk==std::string::npos)return;
+    if (finiziodisk==std::string::npos) {
+	disk_shuffle ();
+	return;
+    }
     std::size_t finiziodiskof = fname.find(constdiskof,finiziodisk);
     if (finiziodiskof==std::string::npos)return;
     std::size_t ffinedisk = fname.find_last_of(")")+1;
@@ -2269,6 +2281,15 @@ void disk_shuffle(void)
         disabled |= (1 << i);
     }
     write_log("Shuffle: disabled mask reset to 0x%02X\n", disabled);
+}
+
+/* X7 Game: the disks of a .zip; DF0 to DF3 hold the first ones already */
+void disk_set_multidisk(char (*paths)[X7DISK_PATH_MAX], int n)
+{
+    multidisk_count = n < MAX_MULTIDISK ? n : MAX_MULTIDISK;
+    multidisk_offset = 0;
+    for (int i = 0; i < multidisk_count; i++)
+        strcpy(multidisk_paths[i], paths[i]);
 }
 
 /* v055: Get disk info for display in menu

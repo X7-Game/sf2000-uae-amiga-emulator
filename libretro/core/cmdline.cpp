@@ -2,6 +2,28 @@
 #include <stdio.h>
 #include <string.h>
 #include "sf2000_diag.h"
+#include "x7disks.h"
+
+/* X7 Game: the disks of a .zip, unpacked into X7DISK_DIR until the game ends;
+ * the one the game starts from is the first */
+static char x7_paths[X7ZIP_MAX_DISKS][X7DISK_PATH_MAX];
+static int x7_count;
+
+void x7_game_cleanup(void)
+{
+	if (x7_count > 0)
+		x7zip_remove(X7DISK_DIR);
+	x7_count = 0;
+}
+
+/* After DISK_init(): DF0 to DF3 hold the first four, the list has them all */
+void x7_game_load(void)
+{
+	extern void disk_set_multidisk(char (*paths)[X7DISK_PATH_MAX], int n);
+
+	if (x7_count > 0)
+		disk_set_multidisk(x7_paths, x7_count);
+}
 
 /* v022: Multi-disk detection helper for loading numbered disk sets */
 /* Finds disk files like game1.adf, game2.adf and adds them to df1, df2, df3 */
@@ -161,6 +183,22 @@ int pre_main(const char *argv)
 				Add_Option("-df0");
 				sprintf(tmpstr,"%s\0",RPATH);
 				Add_Option(tmpstr);
+			}
+		}
+		else if(!strcasecmp(&RPATH[strlen(RPATH)-strlen("ipf")], "ipf"))
+		{
+			Add_Option("-df0");
+			Add_Option(RPATH);
+		}
+		else if(!strcasecmp(&RPATH[strlen(RPATH)-strlen("zip")], "zip"))
+		{
+			static const char *const drives[4] = {"-df0", "-df1", "-df2", "-df3"};
+
+			x7_count = x7zip_unpack(RPATH, "|.ipf|.adf|", X7DISK_DIR, 1,
+						x7_paths, X7ZIP_MAX_DISKS);
+			for (int d = 0; d < 4 && d < x7_count; d++) {
+				Add_Option(drives[d]);
+				Add_Option(x7_paths[d]);
 			}
 		}
 		else if(!strcasecmp(&RPATH[strlen(RPATH)-strlen("hdf")], "hdf"))

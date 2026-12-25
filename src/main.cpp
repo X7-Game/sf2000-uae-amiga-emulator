@@ -391,6 +391,10 @@ void real_main (int argc, char **argv)
     custom_init (); /* Must come after memory_init */
     DIAG("DISK_init()");
     DISK_init ();
+    {
+	extern void x7_game_load (void);
+	x7_game_load ();
+    }
 
     DIAG("init_m68k()");
     init_m68k();
